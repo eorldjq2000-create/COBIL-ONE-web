@@ -18,6 +18,7 @@
         "check-i18n": "node scripts/check_i18n.js",
         "prepare": "husky",
         "test:e2e": "playwright test",
+        "test:crawl": "node tests/e2e/crawl/run-crawl.mjs",
         "test:e2e:emu": "firebase emulators:exec --only auth,firestore,storage --project demo-cobil-e2e \"node scripts/e2e/run.mjs\"",
         "lint": "node scripts/harness/lint-flat.mjs",
         "sync:brain": "node scripts/sync-second-brain.mjs",

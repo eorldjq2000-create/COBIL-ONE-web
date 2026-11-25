@@ -12,6 +12,7 @@ import {
   applyMigrationsWithPsql,
   checkTcp,
   ensurePortablePostgres,
+  LOCAL_MODULE_SEED_SQL,
   stopPortablePostgres,
 } from './pgRuntime.mjs';
 
@@ -50,6 +51,7 @@ export async function applyMigrations({ databaseUrl, migrationsDir }) {
         throw new Error(`Migration failed at ${file}: ${err.message}`);
       }
     }
+    await client.query(LOCAL_MODULE_SEED_SQL);
   } finally {
     await client.end();
   }

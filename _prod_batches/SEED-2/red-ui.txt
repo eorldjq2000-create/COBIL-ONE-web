@@ -1,0 +1,116 @@
+
+ RUN  v4.1.12 A:/lanes/_red_seed2
+
+ ❯ src/components/common/__tests__/moduleAccessNotice.ui.test.tsx (6 tests | 2 failed) 73ms
+     × N5 로컬 모드 module-disabled 토스트에는 결제 화면 버튼이 없다 6ms
+     × N6 로컬 모드 조회 전용 띠에는 결제 화면 링크가 없다 4ms
+ ❯ src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx (7 tests | 2 failed) 76ms
+     × G6 로컬 모드 잠금 화면에는 결제 화면 링크가 없다 7ms
+     × G7 로컬 모드 구독 안내에는 구독 관리 링크가 없다 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/common/__tests__/moduleAccessNotice.ui.test.tsx > ModuleAccessNotice 로컬 모드 > N5 로컬 모드 module-disabled 토스트에는 결제 화면 버튼이 없다
+AssertionError: expected [ Array(2) ] to deeply equal [ '이 기능은 사용 중인 모듈에 포함되어 있지 않아요.' ]
+
+- Expected
++ Received
+
+  [
+    "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.",
++   {
++     "action": {
++       "label": "모듈 보기",
++       "onClick": [Function onClick],
++     },
++   },
+  ]
+
+ ❯ src/components/common/__tests__/moduleAccessNotice.ui.test.tsx:110:50
+    108|     });
+    109|     expect(toast.error).toHaveBeenCalledTimes(1);
+    110|     expect(vi.mocked(toast.error).mock.calls[0]).toEqual(['이 기능은 사용 중인…
+       |                                                  ^
+    111|     unmount();
+    112|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  src/components/common/__tests__/moduleAccessNotice.ui.test.tsx > ModuleAccessNotice 로컬 모드 > N6 로컬 모드 조회 전용 띠에는 결제 화면 링크가 없다
+AssertionError: expected <a …(2)></a> to be null
+
+- Expected:
+null
+
++ Received:
+<a
+  class="font-bold underline focus-visible:ring-2"
+  href="/ko/settings/billing"
+>
+  결제 화면
+</a>
+
+ ❯ src/components/common/__tests__/moduleAccessNotice.ui.test.tsx:119:59
+    117|     const { unmount } = render(<ModuleAccessNotice />);
+    118|     expect(screen.getByTestId('module-read-only-banner')).toBeDefined(…
+    119|     expect(screen.queryByRole('link', { name: '결제 화면' })).toBeNull();
+       |                                                           ^
+    120|     unmount();
+    121|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx > SubscriptionGuard 로컬 모드 > G6 로컬 모드 잠금 화면에는 결제 화면 링크가 없다
+AssertionError: expected <a …(2)></a> to be null
+
+- Expected:
+null
+
++ Received:
+<a
+  class="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2"
+  href="/ko/settings/billing"
+>
+  모듈 보기
+</a>
+
+ ❯ src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx:161:59
+    159|     );
+    160|     expect(screen.getByTestId('module-locked')).toBeDefined();
+    161|     expect(screen.queryByRole('link', { name: '모듈 보기' })).toBeNull();
+       |                                                           ^
+    162|   });
+    163|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx > SubscriptionGuard 로컬 모드 > G7 로컬 모드 구독 안내에는 구독 관리 링크가 없다
+AssertionError: expected <a …(2)></a> to be null
+
+- Expected:
+null
+
++ Received:
+<a
+  class="inline-block rounded bg-blue-600 p-3 text-white hover:bg-blue-700 focus-visible:ring-2"
+  href="/ko/settings/billing"
+>
+  auth.manageSubscription
+</a>
+
+ ❯ src/components/common/__tests__/subscriptionGuardFlags.ui.test.tsx:174:77
+    172|     );
+    173|     expect(screen.queryByTestId('c')).toBeNull();
+    174|     expect(screen.queryByRole('link', { name: 'auth.manageSubscription…
+       |                                                                             ^
+    175|   });
+    176| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  4 failed | 9 passed (13)
+   Start at  07:56:38
+   Duration  3.70s (transform 87ms, setup 0ms, import 660ms, tests 149ms, environment 2.43s)
+

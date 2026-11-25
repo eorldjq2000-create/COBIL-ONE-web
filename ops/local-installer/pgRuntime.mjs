@@ -5,6 +5,26 @@ import { spawnSync } from 'node:child_process';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// 로컬 설치본 전용: 첫 회사 생성 때 18개 모듈 ON 행 시드(사장님 결정 O7). SaaS 마이그레이션(db/migrations·scripts/db/migrate.mjs)에는 넣지 않는다.
+export const LOCAL_MODULE_SEED_SQL = `
+create or replace function app.local_seed_all_modules() returns trigger language plpgsql security definer set search_path = pg_catalog, app, pg_temp as $$
+begin
+  insert into app.company_feature_module (company_id, module_id, enabled, access_mode, updated_at)
+  select new.id, m, true, 'ON', clock_timestamp()
+  from unnest(array['C','I','S','P','L','T','N','Q','F','H','A','G','U','B','D','Z','X','AD']) m
+  on conflict (company_id, module_id) do nothing;
+  return new;
+end $$;
+revoke all on function app.local_seed_all_modules() from public;
+drop trigger if exists local_seed_all_modules on app.company;
+create trigger local_seed_all_modules after insert on app.company for each row execute function app.local_seed_all_modules();
+insert into app.company_feature_module (company_id, module_id, enabled, access_mode, updated_at)
+select c.id, m, true, 'ON', clock_timestamp()
+from app.company c
+cross join unnest(array['C','I','S','P','L','T','N','Q','F','H','A','G','U','B','D','Z','X','AD']) m
+on conflict (company_id, module_id) do nothing;
+`;
+
 export function checkTcp({ host = '127.0.0.1', port = 5432, timeoutMs = 2500 } = {}) {
   return new Promise((resolve) => {
     const socket = net.createConnection({ host, port });
@@ -142,6 +162,7 @@ export async function applyMigrationsWithPsql({ psqlPath, host, port, adminPass,
     runPsql({ psqlPath, host, port, user: 'postgres', password: adminPass, dbName, sql: `INSERT INTO public.local_schema_migrations (filename) VALUES ('${safeFile}') ON CONFLICT DO NOTHING;` });
     applied.push(file);
   }
+  runPsql({ psqlPath, host, port, user: 'postgres', password: adminPass, dbName, sql: LOCAL_MODULE_SEED_SQL });
   if (appUser && appPass) {
     const safeUser = assertIdent(appUser, 'app user');
     const safePass = appPass.replace(/'/g, "''");

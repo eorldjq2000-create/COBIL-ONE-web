@@ -1,0 +1,1723 @@
+
+> my-db@1.0.0 test:crawl
+> node tests/e2e/crawl/run-crawl.mjs
+
+
+> my-db@1.0.0 prebuild
+> node scripts/landing/build-slot-manifest.mjs
+
+[build-slot-manifest] Generated /home/cs3766/work/lv1-e2e/src/data/landing/slotManifest.generated.ts with 0 file(s).
+
+> my-db@1.0.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+[@sentry/nextjs] Importing `withSentryConfig` from `@sentry/nextjs` is deprecated and will stop working in v11. Import it from `@sentry/nextjs/config` instead:
+  import { withSentryConfig } from '@sentry/nextjs/config';
+[@sentry/nextjs] ACTION REQUIRED: To instrument navigations, the Sentry SDK requires you to export an `onRouterTransitionStart` hook from your `instrumentation-client.(js|ts)` file. You can do so by adding `export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;` to the file.
+✓ Running next.config.ts took 949ms
+- Experiments (use with caution):
+  · clientTraceMetadata
+  ✓ globalNotFound
+  · optimizePackageImports
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 90s
+  Running next.config.js provided runAfterProductionCompile ...
+✓ Completed runAfterProductionCompile in 6.0s
+  Running TypeScript ...
+✓ Finished writing to filesystem cache in 22.0s
+✓ Finished filesystem cache database compaction in 16.0s
+  Finished TypeScript in 3.4min ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/456) ...
+  Generating static pages using 7 workers (114/456) 
+  Generating static pages using 7 workers (228/456) 
+[API Error] Error: Dynamic server usage: Route /api/external-apis/address couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error
+    at <unknown> (src/lib/http/clientIp.ts:2:25)
+    at o (src/app/api/external-apis/address/route.ts:19:59)
+  1 | export function getClientIp(req: Request): string {
+> 2 |   const forwarded = req.headers.get('x-forwarded-for');
+    |                         ^
+  3 |   if (forwarded) {
+  4 |     const first = forwarded.split(',')[0].trim();
+  5 |     if (first) { {
+  description: "Route /api/external-apis/address couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error",
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+[API Error] Error: Dynamic server usage: Route /api/external-apis/customs couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error
+    at <unknown> (src/lib/http/clientIp.ts:2:25)
+    at o (src/app/api/external-apis/customs/route.ts:21:59)
+  1 | export function getClientIp(req: Request): string {
+> 2 |   const forwarded = req.headers.get('x-forwarded-for');
+    |                         ^
+  3 |   if (forwarded) {
+  4 |     const first = forwarded.split(',')[0].trim();
+  5 |     if (first) { {
+  description: "Route /api/external-apis/customs couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error",
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+[API Error] Error: Dynamic server usage: Route /api/external-apis/exchange-rate couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error
+    at <unknown> (src/lib/http/clientIp.ts:2:25)
+    at o (src/app/api/external-apis/exchange-rate/route.ts:25:65)
+  1 | export function getClientIp(req: Request): string {
+> 2 |   const forwarded = req.headers.get('x-forwarded-for');
+    |                         ^
+  3 |   if (forwarded) {
+  4 |     const first = forwarded.split(',')[0].trim();
+  5 |     if (first) { {
+  description: "Route /api/external-apis/exchange-rate couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error",
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+[API Error] Error: Dynamic server usage: Route /api/external-apis/holidays couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error
+    at <unknown> (src/lib/http/clientIp.ts:2:25)
+    at s (src/app/api/external-apis/holidays/route.ts:11:60)
+  1 | export function getClientIp(req: Request): string {
+> 2 |   const forwarded = req.headers.get('x-forwarded-for');
+    |                         ^
+  3 |   if (forwarded) {
+  4 |     const first = forwarded.split(',')[0].trim();
+  5 |     if (first) { {
+  description: "Route /api/external-apis/holidays couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error",
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+[API Error] Error: Dynamic server usage: Route /api/external-apis/weather couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error
+    at <unknown> (src/lib/http/clientIp.ts:2:25)
+    at l (src/app/api/external-apis/weather/route.ts:34:59)
+  1 | export function getClientIp(req: Request): string {
+> 2 |   const forwarded = req.headers.get('x-forwarded-for');
+    |                         ^
+  3 |   if (forwarded) {
+  4 |     const first = forwarded.split(',')[0].trim();
+  5 |     if (first) { {
+  description: "Route /api/external-apis/weather couldn't be rendered statically because it used `request.headers`. See more info here: https://nextjs.org/docs/messages/dynamic-server-error",
+  digest: 'DYNAMIC_SERVER_USAGE'
+}
+  Generating static pages using 7 workers (342/456) 
+Failed to fetch feature flags: Error: Unable to detect a Project Id in the current environment. 
+To learn more about authentication and Google APIs, visit: 
+https://cloud.google.com/docs/authentication/getting-started
+    at <unknown> (https://cloud.google.com/docs/authentication/getting-started)
+    at s (src/app/api/public/feature-flags/route.ts:10:34)
+    at s (src/app/api/public/site-config/route.ts:10:69)
+   8 |     const db = getAdminDb();
+   9 |     const docRef = db.collection('SystemSettings').doc('FeatureFlags');
+> 10 |     const docSnap = await docRef.get();
+     |                                  ^
+  11 |
+  12 |     let data = {
+  13 |       isAutoScrapingReady: false,
+Failed to fetch site config: Error: Unable to detect a Project Id in the current environment. 
+To learn more about authentication and Google APIs, visit: 
+https://cloud.google.com/docs/authentication/getting-started
+    at <unknown> (https://cloud.google.com/docs/authentication/getting-started)
+    at s (src/app/api/public/feature-flags/route.ts:10:34)
+    at s (src/app/api/public/site-config/route.ts:10:69)
+   8 |     const db = getAdminDb();
+   9 |     const docRef = db.collection('SystemSettings').doc('FeatureFlags');
+> 10 |     const docSnap = await docRef.get();
+     |                                  ^
+  11 |
+  12 |     let data = {
+  13 |       isAutoScrapingReady: false,
+✓ Generating static pages using 7 workers (456/456) in 3.8s
+Turbopack build encountered 1 warning:
+./src/server/backup/pgCommand.ts:25:17
+Warning: Dynamic filesystem access causes tracing of the whole project
+  [90m23 |[0m   args: string[], consume: (child: [33mChildProcessWithoutNullStreams[0m) => [33mPromise[0m<[33mT[0m>): [33mPromise[0m.[33m.[0m.
+  [90m24 |[0m   [36mconst[0m spec = commandSpec(binary, override);
+[33m[1m>[0m [90m25 |[0m   [36mconst[0m child = spawn(spec.command, [...spec.args, ...args], {
+  [90m   |[0m                 [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[33m[1m>[0m [90m26 |[0m     env: pgEnvironment(databaseUrl), stdio: [[32m'pipe'[0m, [32m'pipe'[0m, [32m'pipe'[0m], windowsHide: [36mtrue[0m,
+  [90m   |[0m [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[33m[1m>[0m [90m27 |[0m   });
+  [90m   |[0m [33m[1m^^^^[0m
+  [90m28 |[0m   [90m// stderr may contain row data and credentials; drain without retaining or logging it.[0m
+  [90m29 |[0m   child.stderr.resume();
+  [90m30 |[0m   [36mconst[0m exited = [36mnew[0m [33mPromise[0m<[36mvoid[0m>((resolve, reject) => {
+
+Static analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+This is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+This can slow down deployments or lead to failures when size limits are exceeded.
+To resolve this, you can
+- make sure the path is statically scoped to some subfolder, for example path.join(process.cwd(), 'data', bar), or
+- only use them in development, or
+- opt out by adding an ignore comment to the highlighted call: child_process.spawn(/*turbopackIgnore: true*/ ...), or
+- remove them.
+
+Import trace:
+  App Route:
+    ./src/server/backup/pgCommand.ts
+    ./src/server/backup/restoreService.ts
+    ./src/app/api/v2/operations/backups/restore-drills/route.ts
+
+
+  Finalizing page optimization ...
+
+Route (app)                                                  Revalidate  Expire
+┌ ○ /_not-found
+├ ƒ /[lang]
+├ ƒ /[lang]/ai-governance
+├ ƒ /[lang]/analytics
+├ ƒ /[lang]/analytics/bi
+├ ƒ /[lang]/apply/[companyCode]/[jobId]
+├ ƒ /[lang]/apply/link/[token]
+├ ƒ /[lang]/approval
+├ ƒ /[lang]/approval/enterprise
+├ ƒ /[lang]/auth/action
+├ ƒ /[lang]/billing
+├ ƒ /[lang]/billing/fail
+├ ƒ /[lang]/billing/success
+├ ƒ /[lang]/board/notice
+├ ƒ /[lang]/collaboration
+├ ƒ /[lang]/collaboration/assets
+├ ƒ /[lang]/collaboration/documents
+├ ƒ /[lang]/collaboration/helpdesk
+├ ƒ /[lang]/collaboration/projects
+├ ƒ /[lang]/collaboration/rental
+├ ƒ /[lang]/dashboard
+├ ƒ /[lang]/dashboard/security
+├ ƒ /[lang]/dashboard/viewer
+├ ƒ /[lang]/ehs
+├ ƒ /[lang]/finance
+├ ƒ /[lang]/finance/aging
+├ ƒ /[lang]/finance/analytics
+├ ƒ /[lang]/finance/bank
+├ ƒ /[lang]/finance/budget
+├ ƒ /[lang]/finance/cards
+├ ƒ /[lang]/finance/expenses
+├ ƒ /[lang]/finance/fixed-assets
+├ ƒ /[lang]/finance/general-ledger
+├ ƒ /[lang]/finance/journal-entries
+├ ƒ /[lang]/finance/tax-finance
+├ ƒ /[lang]/finance/treasury
+├ ƒ /[lang]/finance/vat
+├ ƒ /[lang]/finance/year-close
+├ ƒ /[lang]/forbidden
+├ ƒ /[lang]/forgot-password
+├ ƒ /[lang]/hr
+├ ƒ /[lang]/hr/contracts
+├ ƒ /[lang]/hr/evaluation
+├ ƒ /[lang]/hr/insurances
+├ ƒ /[lang]/hr/mbo
+├ ƒ /[lang]/hr/my-leave
+├ ƒ /[lang]/hr/recruiting
+├ ƒ /[lang]/hr/recruiting/logs
+├ ƒ /[lang]/hr/wbs-timesheet
+├ ƒ /[lang]/hr/withholding
+├ ƒ /[lang]/hr/year-end
+├ ƒ /[lang]/join-company
+├ ƒ /[lang]/local-tools
+├ ƒ /[lang]/login
+├ ƒ /[lang]/maintenance-preview
+├ ƒ /[lang]/manual
+├ ƒ /[lang]/meetings
+├ ƒ /[lang]/meetings/[meeting_id]
+├ ƒ /[lang]/mfa-recovery
+├ ƒ /[lang]/mobile/approval
+├ ƒ /[lang]/mobile/dashboard
+├ ƒ /[lang]/mobile/notifications
+├ ƒ /[lang]/mobile/search
+├ ƒ /[lang]/mobile/settings
+├ ƒ /[lang]/orders
+├ ƒ /[lang]/orders/approvals
+├ ƒ /[lang]/orders/edi
+├ ƒ /[lang]/orders/estimates
+├ ƒ /[lang]/orders/estimates/new
+├ ƒ /[lang]/orders/imports
+├ ƒ /[lang]/orders/inbound
+├ ƒ /[lang]/orders/inbound/inspect
+├ ƒ /[lang]/orders/inventory-audit
+├ ƒ /[lang]/orders/purchase-orders
+├ ƒ /[lang]/orders/quality-claims
+├ ƒ /[lang]/orders/quotations
+├ ƒ /[lang]/orders/request
+├ ƒ /[lang]/orders/returns
+├ ƒ /[lang]/orders/sales-contracts
+├ ƒ /[lang]/orders/sales-orders
+├ ƒ /[lang]/orders/shipments
+├ ƒ /[lang]/orders/shipments/new
+├ ƒ /[lang]/orders/trade-docs
+├ ƒ /[lang]/orders/trade-docs/[id]
+├ ƒ /[lang]/orders/trade-docs/lc
+├ ƒ /[lang]/pending-approval
+├ ƒ /[lang]/portal
+├ ƒ /[lang]/portal/account
+├ ƒ /[lang]/portal/invoices
+├ ƒ /[lang]/portal/ledger
+├ ƒ /[lang]/portal/login
+├ ƒ /[lang]/portal/orders
+├ ƒ /[lang]/portal/orders/[id]
+├ ƒ /[lang]/portal/shipments
+├ ƒ /[lang]/privacy
+├ ƒ /[lang]/production/[[...slug]]
+├ ƒ /[lang]/production/bom
+├ ƒ /[lang]/production/costing
+├ ƒ /[lang]/production/crp
+├ ƒ /[lang]/production/equipment
+├ ƒ /[lang]/production/forecast
+├ ƒ /[lang]/production/mps
+├ ƒ /[lang]/production/mrp
+├ ƒ /[lang]/production/qc
+├ ƒ /[lang]/production/qc/certifications
+├ ƒ /[lang]/production/routing
+├ ƒ /[lang]/production/shadow-tracker
+├ ƒ /[lang]/production/shifts
+├ ƒ /[lang]/production/subcontract
+├ ƒ /[lang]/refund
+├ ƒ /[lang]/register
+├ ƒ /[lang]/register-staff
+├ ƒ /[lang]/sales/[[...slug]]
+├ ƒ /[lang]/sales/samples
+├ ƒ /[lang]/scm
+├ ƒ /[lang]/service
+├ ƒ /[lang]/settings
+├ ƒ /[lang]/settings/access-logs
+├ ƒ /[lang]/settings/audit-logs
+├ ƒ /[lang]/settings/backups
+├ ƒ /[lang]/settings/billing
+├ ƒ /[lang]/settings/billing/history
+├ ƒ /[lang]/settings/compliance
+├ ƒ /[lang]/settings/compliance/worm
+├ ƒ /[lang]/settings/edi
+├ ƒ /[lang]/settings/privacy-requests
+├ ƒ /[lang]/settings/support-access
+├ ƒ /[lang]/settings/sync-center
+├ ƒ /[lang]/staff
+├ ƒ /[lang]/support
+├ ƒ /[lang]/system-notices
+├ ƒ /[lang]/terms
+├ ƒ /[lang]/unauthorized
+├ ƒ /[lang]/verify-email
+├ ƒ /[lang]/warehouse/[[...slug]]
+├ ƒ /[lang]/warehouse/lists/[id]
+├ ƒ /[lang]/warehouse/lists/master
+├ ƒ /[lang]/warehouse/serials
+├ ƒ /[lang]/warehouse/shorts
+├ ƒ /[lang]/warehouse/transactions
+├ ƒ /api/ai/advanced
+├ ƒ /api/ai/feedback
+├ ƒ /api/ai/scrape
+├ ƒ /api/ai/tokens
+├ ƒ /api/ai/tokens/refund-requests
+├ ƒ /api/ai/usage
+├ ƒ /api/analytics/abc
+├ ƒ /api/analytics/bi
+├ ƒ /api/analytics/overview
+├ ƒ /api/apply
+├ ƒ /api/apply/upload-url
+├ ƒ /api/approval/approve
+├ ƒ /api/approval/doc
+├ ƒ /api/approval/docs
+├ ƒ /api/approval/forms
+├ ƒ /api/approval/policy
+├ ƒ /api/approval/proxy-delegate
+├ ƒ /api/approval/verify
+├ ƒ /api/assets/upload-url
+├ ƒ /api/audit/access
+├ ƒ /api/audit/access-log-reviews
+├ ƒ /api/audit/access-logs
+├ ƒ /api/audit/retention-override
+├ ƒ /api/audit/worm
+├ ƒ /api/audit/worm/rollback
+├ ƒ /api/auth/leave-company
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/mfa/setup
+├ ƒ /api/auth/mfa/unenroll
+├ ƒ /api/auth/mfa/verify-and-enroll
+├ ƒ /api/auth/mfa/verify-backup-code
+├ ƒ /api/auth/mfa/verify-login
+├ ƒ /api/auth/recover-account
+├ ƒ /api/auth/register-master
+├ ƒ /api/auth/register-staff
+├ ƒ /api/auth/session
+├ ƒ /api/auth/set-token-cookie
+├ ƒ /api/auth/withdraw
+├ ƒ /api/billing/auto-pay
+├ ƒ /api/billing/payments
+├ ƒ /api/billing/price-notices
+├ ƒ /api/billing/price-notices/[target]
+├ ƒ /api/billing/refund-requests
+├ ƒ /api/billing/refund-requests/[paymentId]
+├ ƒ /api/collaboration
+├ ƒ /api/collaboration/calendar
+├ ƒ /api/collaboration/messenger/read
+├ ƒ /api/collaboration/messenger/send
+├ ƒ /api/collaboration/tasks
+├ ƒ /api/companies/approve-staff
+├ ƒ /api/companies/branch-isolation
+├ ƒ /api/companies/branches
+├ ƒ /api/companies/branches-collection
+├ ƒ /api/companies/branches/codes
+├ ƒ /api/companies/create-personal
+├ ƒ /api/companies/delete
+├ ƒ /api/companies/join
+├ ƒ /api/companies/onboarding
+├ ƒ /api/companies/profile
+├ ƒ /api/companies/seed-demo
+├ ƒ /api/companies/staff-modules
+├ ƒ /api/companies/staff-update
+├ ƒ /api/company/seat-status
+├ ƒ /api/costing/runs
+├ ƒ /api/costing/runs/[month]
+├ ƒ /api/costing/runs/[month]/export
+├ ƒ /api/costing/settings
+├ ƒ /api/costing/standard
+├ ƒ /api/costing/standard/[id]
+├ ƒ /api/costing/standard/recalc
+├ ƒ /api/crm/ocr/business-card
+├ ƒ /api/cron/access-log-seal
+├ ƒ /api/cron/company-purge
+├ ƒ /api/cron/daily-briefing
+├ ƒ /api/cron/edi-sweep
+├ ƒ /api/cron/finance-snapshot
+├ ƒ /api/cron/firestore-backup
+├ ƒ /api/cron/hr-snapshot
+├ ƒ /api/cron/inventory-snapshot
+├ ƒ /api/cron/lot-reconcile-scan
+├ ƒ /api/cron/minutely-dispatcher
+├ ƒ /api/cron/outbox-relay
+├ ƒ /api/cron/parcel-tracking
+├ ƒ /api/cron/privacy-request-deadlines
+├ ƒ /api/cron/production-snapshot
+├ ƒ /api/cron/purge-expired-sar
+├ ƒ /api/cron/purge-staff-invites
+├ ƒ /api/cron/sales-snapshot
+├ ƒ /api/cron/sweep-audit-logs
+├ ƒ /api/cron/sweep-ocr-jobs
+├ ƒ /api/cron/tax-invoice-sync
+├ ƒ /api/cron/token-lots
+├ ƒ /api/cron/trade-sweep
+├ ƒ /api/cron/worm-log-archive
+├ ƒ /api/cron/worm-log-purge
+├ ƒ /api/dashboard/events
+├ ƒ /api/dashboard/excel-upload
+├ ƒ /api/dashboard/stats
+├ ƒ /api/docs
+├ ƒ /api/docs/[id]
+├ ƒ /api/docs/[id]/download
+├ ƒ /api/docs/[id]/versions/[n]/commit
+├ ƒ /api/docs/folders
+├ ƒ /api/docs/folders/[id]
+├ ƒ /api/docs/link
+├ ƒ /api/docs/upload-intent
+├ ƒ /api/docs/usage
+├ ƒ /api/ehs/incidents
+├ ƒ /api/ehs/incidents/[id]
+├ ƒ /api/ehs/inspections
+├ ƒ /api/ehs/inspections/[id]
+├ ƒ /api/ehs/reviews
+├ ƒ /api/ehs/reviews/[id]
+├ ƒ /api/ehs/risks
+├ ƒ /api/ehs/risks/[id]
+├ ƒ /api/ehs/summary
+├ ƒ /api/export/[entity]
+├ ƒ /api/external-apis/address
+├ ƒ /api/external-apis/business-check
+├ ƒ /api/external-apis/customs
+├ ƒ /api/external-apis/exchange-rate
+├ ƒ /api/external-apis/holidays
+├ ƒ /api/external-apis/nts
+├ ƒ /api/external-apis/ocr
+├ ƒ /api/external-apis/tracking
+├ ƒ /api/external-apis/translate
+├ ƒ /api/external-apis/weather
+├ ƒ /api/finance
+├ ƒ /api/finance/aging
+├ ƒ /api/finance/aging/journal
+├ ƒ /api/finance/bank/accounts
+├ ƒ /api/finance/bank/auto/accounts
+├ ƒ /api/finance/bank/auto/connection
+├ ƒ /api/finance/bank/auto/sync
+├ ƒ /api/finance/bank/transactions
+├ ƒ /api/finance/bank/transactions/[id]/candidates
+├ ƒ /api/finance/bank/transactions/[id]/journal
+├ ƒ /api/finance/bank/transactions/[id]/match
+├ ƒ /api/finance/bank/transactions/[id]/unmatch
+├ ƒ /api/finance/budget
+├ ƒ /api/finance/budget/entries
+├ ƒ /api/finance/budget/policy
+├ ƒ /api/finance/cards/claim
+├ ƒ /api/finance/cards/codef/connection
+├ ƒ /api/finance/cards/codef/sync
+├ ƒ /api/finance/cards/manual
+├ ƒ /api/finance/cash-flow/forecast
+├ ƒ /api/finance/cash-flows
+├ ƒ /api/finance/counterparties
+├ ƒ /api/finance/counterparties/[id]
+├ ƒ /api/finance/currency/snapshot
+├ ƒ /api/finance/expenses
+├ ƒ /api/finance/fallback
+├ ƒ /api/finance/fixed-assets
+├ ƒ /api/finance/fixed-assets/[id]
+├ ƒ /api/finance/fixed-assets/[id]/dispose
+├ ƒ /api/finance/fixed-assets/depreciation/run
+├ ƒ /api/finance/initial-data
+├ ƒ /api/finance/journal-entries
+├ ƒ /api/finance/journal/batch
+├ ƒ /api/finance/journal/extend
+├ ƒ /api/finance/journal/ocr
+├ ƒ /api/finance/journal/ocr-submit
+├ ƒ /api/finance/journal/receipt-proxy
+├ ƒ /api/finance/journal/reverse
+├ ƒ /api/finance/journal/status
+├ ƒ /api/finance/journal/templates
+├ ƒ /api/finance/journal/update
+├ ƒ /api/finance/ledger
+├ ƒ /api/finance/ledger/aging
+├ ƒ /api/finance/ledger/allocations
+├ ƒ /api/finance/ledger/allocations/[id]/void
+├ ƒ /api/finance/ledger/manual
+├ ƒ /api/finance/ledger/suggest
+├ ƒ /api/finance/opening-balance
+├ ƒ /api/finance/quick-expense
+├ ƒ /api/finance/settings/month-lock
+├ ƒ /api/finance/settings/posting-mode
+├ ƒ /api/finance/statements
+├ ƒ /api/finance/tax
+├ ƒ /api/finance/tax/cancel
+├ ƒ /api/finance/tax/issue
+├ ƒ /api/finance/tax/modify
+├ ƒ /api/finance/tax/ocr
+├ ƒ /api/finance/tax/provider-status
+├ ƒ /api/finance/tax/refresh
+├ ƒ /api/finance/vat
+├ ƒ /api/finance/vat/card-summary
+├ ƒ /api/finance/vat/hometax/certificate
+├ ƒ /api/finance/vat/hometax/collect
+├ ƒ /api/finance/vat/hometax/jobs/[jobId]
+├ ƒ /api/finance/vat/summary
+├ ƒ /api/finance/weather
+├ ƒ /api/finance/year-close/[year]/check
+├ ƒ /api/finance/year-close/[year]/checklist
+├ ƒ /api/finance/year-close/[year]/close
+├ ƒ /api/finance/year-close/[year]/reopen
+├ ƒ /api/finance/year-close/[year]/start
+├ ○ /api/firebase-config                                             1h      1y
+├ ƒ /api/health
+├ ƒ /api/helpdesk/faq
+├ ƒ /api/helpdesk/stats
+├ ƒ /api/helpdesk/tickets
+├ ƒ /api/helpdesk/tickets/[id]
+├ ƒ /api/helpdesk/tickets/[id]/assign
+├ ƒ /api/helpdesk/tickets/[id]/close
+├ ƒ /api/helpdesk/tickets/[id]/comments
+├ ƒ /api/helpdesk/tickets/[id]/status
+├ ƒ /api/hr
+├ ƒ /api/hr/attendance
+├ ƒ /api/hr/contracts
+├ ƒ /api/hr/departments
+├ ƒ /api/hr/education
+├ ƒ /api/hr/evaluations
+├ ƒ /api/hr/filing/batches
+├ ƒ /api/hr/filing/batches/[id]
+├ ƒ /api/hr/filing/batches/[id]/discard
+├ ƒ /api/hr/filing/batches/[id]/file
+├ ƒ /api/hr/filing/batches/[id]/filed
+├ ƒ /api/hr/filing/batches/[id]/validate
+├ ƒ /api/hr/filing/forms
+├ ƒ /api/hr/insurance/events
+├ ƒ /api/hr/insurance/ledger
+├ ƒ /api/hr/insurance/profile
+├ ƒ /api/hr/insurance/reconcile
+├ ƒ /api/hr/insurance/status
+├ ƒ /api/hr/labor-compliance
+├ ƒ /api/hr/leave
+├ ƒ /api/hr/leave-policy
+├ ƒ /api/hr/leave/adjust
+├ ƒ /api/hr/leave/balance
+├ ƒ /api/hr/mbo
+├ ƒ /api/hr/payroll
+├ ƒ /api/hr/payroll-settings
+├ ƒ /api/hr/payroll/lock
+├ ƒ /api/hr/recruiting
+├ ƒ /api/hr/recruiting/download-sar
+├ ƒ /api/hr/set-claims
+├ ƒ /api/hr/severance/provision
+├ ƒ /api/hr/staff
+├ ƒ /api/hr/staff-invites
+├ ƒ /api/hr/staff-invites/[id]/cancel
+├ ƒ /api/hr/staff-invites/[id]/reissue
+├ ƒ /api/hr/staff-invites/import
+├ ƒ /api/hr/staff/effective-permissions
+├ ƒ /api/hr/wbs-timesheet
+├ ƒ /api/hr/withholding/[yearMonth]
+├ ƒ /api/hr/withholding/[yearMonth]/export
+├ ƒ /api/hr/withholding/[yearMonth]/finalize
+├ ƒ /api/hr/year-end/documents
+├ ƒ /api/hr/year-end/inputs
+├ ƒ /api/hr/year-end/run
+├ ƒ /api/hr/year-end/settlements
+├ ƒ /api/inventory/alarms
+├ ƒ /api/inventory/excel-import
+├ ƒ /api/inventory/folders
+├ ƒ /api/inventory/item-history
+├ ƒ /api/inventory/items
+├ ƒ /api/inventory/locations
+├ ƒ /api/inventory/locations/[id]
+├ ƒ /api/inventory/lots
+├ ƒ /api/inventory/lots/[lotId]
+├ ƒ /api/inventory/lots/[lotId]/adjust
+├ ƒ /api/inventory/lots/[lotId]/migrate
+├ ƒ /api/inventory/lots/[lotId]/release-out
+├ ƒ /api/inventory/lots/assign-stock
+├ ƒ /api/inventory/lots/auto-out/[movementId]/confirm
+├ ƒ /api/inventory/lots/auto-out/correct
+├ ƒ /api/inventory/lots/by-client
+├ ƒ /api/inventory/lots/reconcile
+├ ƒ /api/inventory/lots/report
+├ ƒ /api/inventory/lots/search
+├ ƒ /api/inventory/lots/settings
+├ ƒ /api/inventory/lots/settings/off-requests
+├ ƒ /api/inventory/lots/settings/off-requests/[id]/approve
+├ ƒ /api/inventory/lots/suggest
+├ ƒ /api/inventory/lots/unassigned
+├ ƒ /api/inventory/lots/unassigned/[movementId]/assign
+├ ƒ /api/inventory/lots/unassigned/[movementId]/close
+├ ƒ /api/inventory/orders
+├ ƒ /api/inventory/orders/requests
+├ ƒ /api/inventory/orders/requests/[id]
+├ ƒ /api/inventory/scan-resolve
+├ ƒ /api/inventory/serials
+├ ƒ /api/inventory/serials/[item]/[serial]
+├ ƒ /api/inventory/serials/backfill
+├ ƒ /api/inventory/settings/capacity-policy
+├ ƒ /api/inventory/settings/lot-policy
+├ ƒ /api/inventory/stock-adjust
+├ ƒ /api/inventory/transactions
+├ ƒ /api/inventory/valuation/moving-average
+├ ƒ /api/logistics/carriers
+├ ƒ /api/logistics/dispatch
+├ ƒ /api/logistics/dispatch/sheets
+├ ƒ /api/logistics/dispatch/sheets/[id]
+├ ƒ /api/logistics/dispatch/sheets/[id]/cancel
+├ ƒ /api/logistics/dispatch/sheets/[id]/close
+├ ƒ /api/logistics/dispatch/sheets/[id]/link/copy
+├ ƒ /api/logistics/dispatch/sheets/[id]/link/reissue
+├ ƒ /api/logistics/dispatch/sheets/[id]/release
+├ ƒ /api/logistics/drivers
+├ ƒ /api/logistics/drivers/[id]
+├ ƒ /api/logistics/freight
+├ ƒ /api/logistics/freight/[costId]
+├ ƒ /api/logistics/freight/close
+├ ƒ /api/logistics/freight/close/[month]
+├ ƒ /api/logistics/freight/parcel/[shipmentId]
+├ ƒ /api/logistics/freight/parcel/import
+├ ƒ /api/logistics/freight/summary
+├ ƒ /api/logistics/parcel/contracts
+├ ƒ /api/logistics/parcel/contracts/[code]
+├ ƒ /api/logistics/parcel/contracts/[code]/check
+├ ƒ /api/logistics/parcel/contracts/[code]/deactivate
+├ ƒ /api/logistics/parcel/issue
+├ ƒ /api/logistics/parcel/issues
+├ ƒ /api/logistics/parcel/issues/[issueId]/ack-orphan
+├ ƒ /api/logistics/parcel/issues/[issueId]/cancel
+├ ƒ /api/logistics/parcel/issues/[issueId]/mark-failed
+├ ƒ /api/logistics/parcel/issues/[issueId]/resolve
+├ ƒ /api/logistics/parcel/recipient-default
+├ ƒ /api/logistics/shipments
+├ ƒ /api/logistics/shipments/[id]/confirm
+├ ƒ /api/logistics/shipments/[id]/deliver
+├ ƒ /api/logistics/shipments/[id]/tracking-refresh
+├ ƒ /api/logistics/shipments/[id]/waybill
+├ ƒ /api/logistics/shipments/instruct
+├ ƒ /api/logistics/shipments/picking-preview
+├ ƒ /api/logistics/vehicles
+├ ƒ /api/logistics/vehicles/[id]
+├ ƒ /api/mrp/explode
+├ ƒ /api/mrp/generate-po
+├ ƒ /api/mrp/runs
+├ ƒ /api/notifications/send
+├ ƒ /api/portal/auth/login
+├ ƒ /api/portal/auth/logout
+├ ƒ /api/portal/auth/password
+├ ƒ /api/portal/invoices
+├ ƒ /api/portal/ledger
+├ ƒ /api/portal/me
+├ ƒ /api/portal/orders
+├ ƒ /api/portal/orders/[id]
+├ ƒ /api/portal/shipments
+├ ƒ /api/portal/shipments/[id]/delivery-note
+├ ƒ /api/portal/summary
+├ ƒ /api/portone/billing-key/activate
+├ ƒ /api/portone/cancel
+├ ƒ /api/portone/coupon-preview
+├ ƒ /api/portone/pay-with-credits
+├ ƒ /api/portone/prepare-subscription
+├ ƒ /api/portone/prepare-token-purchase
+├ ƒ /api/portone/resume
+├ ƒ /api/portone/upgrade
+├ ƒ /api/portone/verify
+├ ƒ /api/portone/webhook
+├ ƒ /api/production/bom
+├ ƒ /api/production/complete
+├ ƒ /api/production/crp/run
+├ ƒ /api/production/crp/runs/[id]
+├ ƒ /api/production/crp/settings
+├ ƒ /api/production/ecos
+├ ƒ /api/production/ecos/[id]
+├ ƒ /api/production/ecos/[id]/approve
+├ ƒ /api/production/ecos/[id]/impact
+├ ƒ /api/production/ecos/apply-effective
+├ ƒ /api/production/ecos/backfill
+├ ƒ /api/production/ecos/drawings
+├ ƒ /api/production/ecos/versions
+├ ƒ /api/production/flush-shots
+├ ƒ /api/production/forecast/run
+├ ƒ /api/production/forecast/runs/[month]
+├ ƒ /api/production/forecast/to-mps
+├ ƒ /api/production/micro-stop
+├ ƒ /api/production/mps
+├ ƒ /api/production/mps/plan-run
+├ ƒ /api/production/mrp-calculate
+├ ƒ /api/production/oee
+├ ƒ /api/production/oee/records
+├ ƒ /api/production/orders
+├ ƒ /api/production/pm
+├ ƒ /api/production/qc-judgment
+├ ƒ /api/production/return
+├ ƒ /api/production/routing
+├ ƒ /api/production/set-pin
+├ ƒ /api/production/shifts-sync
+├ ƒ /api/production/subcontract/orders
+├ ƒ /api/production/subcontract/orders/[id]
+├ ƒ /api/production/subcontract/orders/[id]/cancel
+├ ƒ /api/production/subcontract/orders/[id]/issue
+├ ƒ /api/production/subcontract/orders/[id]/receive
+├ ƒ /api/production/subcontract/orders/[id]/settle
+├ ƒ /api/production/subcontract/subcontractors/[id]/balance
+├ ƒ /api/projects
+├ ƒ /api/projects/[id]
+├ ƒ /api/proxy/[...path]
+├ ○ /api/public/feature-flags                                        1m      1y
+├ ○ /api/public/site-config                                          1m      1y
+├ ƒ /api/qms/attachments/extend
+├ ƒ /api/qms/capas
+├ ƒ /api/qms/certifications
+├ ƒ /api/qms/certifications/[id]
+├ ƒ /api/qms/certifications/reminders
+├ ƒ /api/qms/coa
+├ ƒ /api/qms/inspections
+├ ƒ /api/qms/inspections/[id]/concession
+├ ƒ /api/qms/inspections/[id]/execute
+├ ƒ /api/qms/instruments
+├ ƒ /api/qms/instruments/calibrations
+├ ƒ /api/qms/lots
+├ ƒ /api/qms/lots/holds
+├ ƒ /api/qms/ncrs
+├ ƒ /api/qms/ncrs/[id]/escalate-capa
+├ ƒ /api/qms/report
+├ ƒ /api/qms/spc
+├ ƒ /api/qms/specs
+├ ƒ /api/qms/sqm
+├ ƒ /api/rental/billings
+├ ƒ /api/rental/contracts
+├ ƒ /api/rental/contracts/[id]
+├ ƒ /api/rental/contracts/[id]/transition
+├ ƒ /api/rental/cron/billing
+├ ƒ /api/sales/contracts
+├ ƒ /api/sales/contracts/[id]
+├ ƒ /api/sales/contracts/[id]/signed
+├ ƒ /api/sales/contracts/[id]/terminate
+├ ƒ /api/sales/contracts/preview
+├ ƒ /api/sales/credit-check
+├ ƒ /api/sales/crm/customers
+├ ƒ /api/sales/crm/customers/[id]
+├ ƒ /api/sales/crm/leads
+├ ƒ /api/sales/crm/leads/[id]
+├ ƒ /api/sales/crm/opportunities
+├ ƒ /api/sales/delete
+├ ƒ /api/sales/orders/approve
+├ ƒ /api/sales/portal-access-logs
+├ ƒ /api/sales/portal-invites/[inviteId]/resend
+├ ƒ /api/sales/portal-invites/[inviteId]/revoke
+├ ƒ /api/sales/portal-settings
+├ ƒ /api/sales/portal-users
+├ ƒ /api/sales/portal-users/[uid]/disable
+├ ƒ /api/sales/portal-users/[uid]/reset-link
+├ ƒ /api/sales/portal-users/invite
+├ ƒ /api/sales/price-list
+├ ƒ /api/sales/price-list/[priceId]
+├ ƒ /api/sales/price-list/[priceId]/history
+├ ƒ /api/sales/price-list/clients
+├ ƒ /api/sales/price-list/import
+├ ƒ /api/sales/price-list/resolve
+├ ƒ /api/sales/receivables
+├ ƒ /api/sales/report
+├ ƒ /api/sales/returns
+├ ƒ /api/sales/samples
+├ ƒ /api/sales/samples/[id]
+├ ƒ /api/sales/targets
+├ ƒ /api/scm
+├ ƒ /api/scm/clients
+├ ƒ /api/scm/clients/[id]
+├ ƒ /api/scm/clients/[id]/po-block
+├ ƒ /api/scm/edi/documents
+├ ƒ /api/scm/edi/documents/[id]
+├ ƒ /api/scm/edi/documents/[id]/confirm
+├ ƒ /api/scm/edi/documents/[id]/portal-done
+├ ƒ /api/scm/edi/documents/[id]/portal-export
+├ ƒ /api/scm/edi/documents/[id]/raw
+├ ƒ /api/scm/edi/documents/[id]/reject
+├ ƒ /api/scm/edi/documents/[id]/relink
+├ ƒ /api/scm/edi/documents/[id]/reopen
+├ ƒ /api/scm/edi/documents/[id]/send
+├ ƒ /api/scm/edi/inbound
+├ ƒ /api/scm/edi/outbound
+├ ƒ /api/scm/edi/outbound/preview
+├ ƒ /api/scm/edi/partners
+├ ƒ /api/scm/edi/partners/[id]
+├ ƒ /api/scm/edi/partners/[id]/item-map
+├ ƒ /api/scm/edi/partners/[id]/item-map/[sku]
+├ ƒ /api/scm/edi/partners/[id]/item-map/import
+├ ƒ /api/scm/edi/partners/[id]/secret
+├ ƒ /api/scm/edi/partners/[id]/test
+├ ƒ /api/scm/price-master
+├ ƒ /api/scm/purchase-orders/approve
+├ ƒ /api/scm/settings/procurement
+├ ƒ /api/search
+├ ƒ /api/service/tickets
+├ ƒ /api/service/tickets/[id]
+├ ƒ /api/service/tickets/[id]/assign
+├ ƒ /api/service/tickets/[id]/charge
+├ ƒ /api/service/tickets/[id]/complete
+├ ƒ /api/service/tickets/[id]/parts
+├ ƒ /api/service/tickets/stats
+├ ƒ /api/service/warranty
+├ ƒ /api/settings/alarms
+├ ƒ /api/settings/api-keys
+├ ƒ /api/settings/api-keys/[id]
+├ ƒ /api/settings/audit-logs/subscribe
+├ ƒ /api/settings/auto-report
+├ ƒ /api/settings/backups
+├ ƒ /api/settings/compliance
+├ ƒ /api/settings/dashboard
+├ ƒ /api/settings/integrations
+├ ƒ /api/settings/module-usage-confirm
+├ ƒ /api/settings/privacy-requests
+├ ƒ /api/settings/rank-permissions
+├ ƒ /api/settings/subscription/cancel-downgrade
+├ ƒ /api/settings/support-access
+├ ƒ /api/settings/support-access/end
+├ ƒ /api/settings/webhooks
+├ ƒ /api/settings/webhooks/[id]
+├ ƒ /api/settings/webhooks/[id]/resend-failed
+├ ƒ /api/settings/webhooks/[id]/test
+├ ƒ /api/settings/webhooks/deliveries/[deliveryId]/resend
+├ ƒ /api/storage/offline-file
+├ ƒ /api/summarize
+├ ƒ /api/sync/universal
+├ ƒ /api/system/dlq
+├ ƒ /api/system/dlq/resolve
+├ ƒ /api/system/error-logs
+├ ƒ /api/system/feature-toggles
+├ ƒ /api/trade
+├ ƒ /api/trade/collections
+├ ƒ /api/trade/documents
+├ ƒ /api/trade/documents/[id]
+├ ƒ /api/trade/documents/[id]/advance
+├ ƒ /api/trade/documents/[id]/confirm
+├ ƒ /api/trade/documents/[id]/extract
+├ ƒ /api/trade/documents/[id]/fields
+├ ƒ /api/trade/documents/[id]/file/[n]
+├ ƒ /api/trade/documents/[id]/lc-check
+├ ƒ /api/trade/documents/[id]/tracking
+├ ƒ /api/trade/documents/[id]/uploaded
+├ ƒ /api/trade/documents/[id]/void
+├ ƒ /api/trade/imports
+├ ƒ /api/trade/imports/[id]
+├ ƒ /api/trade/imports/[id]/costs
+├ ƒ /api/trade/imports/[id]/customs
+├ ƒ /api/trade/imports/[id]/receive
+├ ƒ /api/trade/imports/[id]/settle
+├ ƒ /api/trade/letters-of-credit
+├ ƒ /api/trade/letters-of-credit/[id]
+├ ƒ /api/trade/pipeline
+├ ƒ /api/trade/production-orders
+├ ƒ /api/trade/purchase-orders
+├ ƒ /api/trade/purchase-requests
+├ ƒ /api/trade/purchase-requests/[id]
+├ ƒ /api/trade/purchase-requests/[id]/submit
+├ ƒ /api/trade/quotations
+├ ƒ /api/trade/quotations/[id]/convert-to-order
+├ ƒ /api/trade/rfqs
+├ ƒ /api/trade/rfqs/[id]
+├ ƒ /api/trade/rfqs/[id]/award
+├ ƒ /api/trade/rfqs/[id]/quotes
+├ ƒ /api/trade/sales-orders
+├ ƒ /api/trade/sales-orders/import
+├ ƒ /api/usage/monthly
+├ ƒ /api/v1/[entity]
+├ ƒ /api/v1/[entity]/[id]
+├ ƒ /api/v2/ai/execute
+├ ƒ /api/v2/ai/interactions/[id]
+├ ƒ /api/v2/ai/policy
+├ ƒ /api/v2/ai/usage
+├ ƒ /api/v2/analytics/abc
+├ ƒ /api/v2/analytics/bi
+├ ƒ /api/v2/analytics/dashboard
+├ ƒ /api/v2/analytics/export
+├ ƒ /api/v2/analytics/kpi
+├ ƒ /api/v2/analytics/overview
+├ ƒ /api/v2/analytics/products
+├ ƒ /api/v2/billing/billing-keys
+├ ƒ /api/v2/billing/billing-keys/revoke
+├ ƒ /api/v2/billing/module-quote
+├ ƒ /api/v2/billing/payments/prepare
+├ ƒ /api/v2/billing/payments/verify
+├ ƒ /api/v2/billing/payments/webhook
+├ ƒ /api/v2/billing/quote
+├ ƒ /api/v2/billing/rights
+├ ƒ /api/v2/billing/seats/assign
+├ ƒ /api/v2/billing/seats/release
+├ ƒ /api/v2/billing/tokens/prepare
+├ ƒ /api/v2/billing/tokens/quote
+├ ƒ /api/v2/crm/ocr/business-card
+├ ƒ /api/v2/crm/ocr/business-card/[id]
+├ ƒ /api/v2/cron/fx-collect
+├ ƒ /api/v2/cron/leave-accrual
+├ ƒ /api/v2/cron/module-backfill
+├ ƒ /api/v2/cron/payment-reconcile
+├ ƒ /api/v2/cron/realtime-dispatch
+├ ƒ /api/v2/cron/subscription-renewal
+├ ƒ /api/v2/cron/token-lot-expiry
+├ ƒ /api/v2/d/[doc]
+├ ƒ /api/v2/d/[doc]/[id]/confirm
+├ ƒ /api/v2/d/[doc]/[id]/lines
+├ ƒ /api/v2/destruction-jobs
+├ ƒ /api/v2/destruction-jobs/[id]/approve
+├ ƒ /api/v2/destruction-jobs/[id]/execute
+├ ƒ /api/v2/documents/hwp/export
+├ ƒ /api/v2/documents/hwp/parse
+├ ƒ /api/v2/edi/documents/[id]/ack
+├ ƒ /api/v2/edi/documents/[id]/confirm
+├ ƒ /api/v2/edi/documents/[id]/send
+├ ƒ /api/v2/edi/documents/[id]/validate
+├ ƒ /api/v2/edi/documents/receive
+├ ƒ /api/v2/edi/partners/[id]/credentials
+├ ƒ /api/v2/edit-locks
+├ ƒ /api/v2/engines/approval/act
+├ ƒ /api/v2/engines/approval/definitions
+├ ƒ /api/v2/engines/approval/forms
+├ ƒ /api/v2/engines/approval/forms/[id]
+├ ƒ /api/v2/engines/approval/inbox
+├ ƒ /api/v2/engines/approval/submit
+├ ƒ /api/v2/engines/attendance
+├ ƒ /api/v2/engines/attendance/leave-balances
+├ ƒ /api/v2/engines/attendance/run
+├ ƒ /api/v2/engines/bankrec
+├ ƒ /api/v2/engines/bankrec/[id]/candidates
+├ ƒ /api/v2/engines/bankrec/[id]/confirm
+├ ƒ /api/v2/engines/bankrec/[id]/match
+├ ƒ /api/v2/engines/bankrec/[id]/unmatch
+├ ƒ /api/v2/engines/bankrec/run
+├ ƒ /api/v2/engines/budget
+├ ƒ /api/v2/engines/budget/[id]
+├ ƒ /api/v2/engines/budget/run
+├ ƒ /api/v2/engines/costing
+├ ƒ /api/v2/engines/costing/[id]
+├ ƒ /api/v2/engines/costing/run
+├ ƒ /api/v2/engines/crp/[id]
+├ ƒ /api/v2/engines/crp/run
+├ ƒ /api/v2/engines/depreciation
+├ ƒ /api/v2/engines/depreciation/[assetId]
+├ ƒ /api/v2/engines/depreciation/run
+├ ƒ /api/v2/engines/mrp
+├ ƒ /api/v2/engines/mrp/[id]
+├ ƒ /api/v2/engines/mrp/run
+├ ƒ /api/v2/engines/openitem/aging
+├ ƒ /api/v2/engines/openitem/balances
+├ ƒ /api/v2/engines/openitem/run
+├ ƒ /api/v2/engines/payroll/[id]
+├ ƒ /api/v2/engines/payroll/run
+├ ƒ /api/v2/engines/valuation
+├ ƒ /api/v2/engines/valuation/[id]
+├ ƒ /api/v2/engines/valuation/run
+├ ƒ /api/v2/engines/vat
+├ ƒ /api/v2/engines/vat/[id]
+├ ƒ /api/v2/engines/vat/run
+├ ƒ /api/v2/engines/withholding/filing
+├ ƒ /api/v2/engines/withholding/filing/[id]
+├ ƒ /api/v2/engines/withholding/filing/run
+├ ƒ /api/v2/engines/withholding/year-end
+├ ƒ /api/v2/engines/withholding/year-end/[id]
+├ ƒ /api/v2/engines/withholding/year-end/run
+├ ƒ /api/v2/exchange-rates
+├ ƒ /api/v2/exports
+├ ƒ /api/v2/exports/[id]/download
+├ ƒ /api/v2/exports/company
+├ ƒ /api/v2/exports/company/[id]
+├ ƒ /api/v2/exports/company/[id]/download
+├ ƒ /api/v2/files/[id]/complete
+├ ƒ /api/v2/files/[id]/download
+├ ƒ /api/v2/files/upload-intent
+├ ƒ /api/v2/files/upload/[token]
+├ ƒ /api/v2/finance/assets
+├ ƒ /api/v2/finance/bank-cards
+├ ƒ /api/v2/finance/budget-lines
+├ ƒ /api/v2/finance/expenses
+├ ƒ /api/v2/finance/journal-tools
+├ ƒ /api/v2/finance/month-locks
+├ ƒ /api/v2/finance/opening-balance
+├ ƒ /api/v2/finance/periods
+├ ƒ /api/v2/finance/posting-mode
+├ ƒ /api/v2/finance/statements
+├ ƒ /api/v2/finance/tax-invoices
+├ ƒ /api/v2/finance/treasury
+├ ƒ /api/v2/groupware/assets/overview
+├ ƒ /api/v2/groupware/calendar/[id]/participants
+├ ƒ /api/v2/groupware/documents/[id]/versions
+├ ƒ /api/v2/groupware/helpdesk/[id]/act
+├ ƒ /api/v2/groupware/meetings/[id]/act
+├ ƒ /api/v2/groupware/messages/[id]/read
+├ ƒ /api/v2/groupware/notifications/[id]/read
+├ ƒ /api/v2/groupware/projects/[id]/act
+├ ƒ /api/v2/groupware/rental-contracts/[id]/act
+├ ƒ /api/v2/groupware/rental-contracts/[id]/bill
+├ ƒ /api/v2/groupware/rental-contracts/[id]/deposit
+├ ƒ /api/v2/groupware/tasks/[id]/act
+├ ƒ /api/v2/groupware/timesheets/[id]/act
+├ ƒ /api/v2/hr/contracts
+├ ƒ /api/v2/hr/employees
+├ ƒ /api/v2/hr/employees/[id]/profile
+├ ƒ /api/v2/hr/evaluation
+├ ƒ /api/v2/hr/insurance
+├ ƒ /api/v2/hr/leave-accrual/settings
+├ ƒ /api/v2/hr/leave-adjustments
+├ ƒ /api/v2/hr/leave-balance
+├ ƒ /api/v2/hr/me/attendance
+├ ƒ /api/v2/hr/me/leave-balance
+├ ƒ /api/v2/hr/me/leave-requests
+├ ƒ /api/v2/hr/me/leave-requests/[id]/cancel
+├ ƒ /api/v2/hr/payroll-actions
+├ ƒ /api/v2/hr/shift-capacity
+├ ƒ /api/v2/hr/shifts
+├ ƒ /api/v2/hr/staff-invites/import
+├ ƒ /api/v2/hr/withholding-actions
+├ ƒ /api/v2/impersonation/approvals
+├ ƒ /api/v2/impersonation/sessions
+├ ƒ /api/v2/impersonation/sessions/[id]/end
+├ ƒ /api/v2/import-presets
+├ ƒ /api/v2/imports
+├ ƒ /api/v2/imports/[id]/mapping
+├ ƒ /api/v2/imports/[id]/preview
+├ ƒ /api/v2/imports/[id]/rollback
+├ ƒ /api/v2/imports/[id]/run
+├ ƒ /api/v2/imports/[id]/validate
+├ ƒ /api/v2/inventory/counts/[id]/lines
+├ ƒ /api/v2/inventory/counts/[id]/post
+├ ƒ /api/v2/inventory/counts/[id]/submit
+├ ƒ /api/v2/inventory/master-actions
+├ ƒ /api/v2/inventory/movements
+├ ƒ /api/v2/inventory/summary
+├ ƒ /api/v2/invites
+├ ƒ /api/v2/invites/[id]/revoke
+├ ƒ /api/v2/invites/accept
+├ ƒ /api/v2/journal-entries
+├ ƒ /api/v2/journal-entries/[id]
+├ ƒ /api/v2/journal-entries/[id]/confirm
+├ ƒ /api/v2/journal-entries/[id]/reverse
+├ ƒ /api/v2/journal-entries/bulk-confirm
+├ ƒ /api/v2/ledger/general-ledger
+├ ƒ /api/v2/ledger/trial-balance
+├ ƒ /api/v2/legal-holds
+├ ƒ /api/v2/legal-holds/[id]/release
+├ ƒ /api/v2/local-ai
+├ ƒ /api/v2/local-auth
+├ ƒ /api/v2/logistics/dispatch
+├ ƒ /api/v2/logistics/dispatch/[id]/release
+├ ƒ /api/v2/logistics/driver/[token]
+├ ƒ /api/v2/logistics/driver/[token]/complete
+├ ƒ /api/v2/logistics/freight/[id]/close
+├ ƒ /api/v2/logistics/overview
+├ ƒ /api/v2/logistics/parcel
+├ ƒ /api/v2/logistics/parcel/[id]/retry
+├ ƒ /api/v2/me
+├ ƒ /api/v2/me/flags
+├ ƒ /api/v2/me/license
+├ ƒ /api/v2/me/session
+├ ƒ /api/v2/members/[memberId]/access
+├ ƒ /api/v2/members/[memberId]/permissions
+├ ƒ /api/v2/onboarding/company
+├ ƒ /api/v2/onboarding/join
+├ ƒ /api/v2/operations/access-log-reviews
+├ ƒ /api/v2/operations/access-logs
+├ ƒ /api/v2/operations/access-logs/client-events
+├ ƒ /api/v2/operations/audit
+├ ƒ /api/v2/operations/backups
+├ ƒ /api/v2/operations/backups/restore-drills
+├ ƒ /api/v2/operations/backups/settings
+├ ƒ /api/v2/operations/compliance
+├ ƒ /api/v2/operations/destruction-jobs/[id]/status
+├ ƒ /api/v2/operations/notices
+├ ƒ /api/v2/operations/privacy-requests
+├ ƒ /api/v2/operations/settings
+├ ƒ /api/v2/operations/support
+├ ƒ /api/v2/portal/documents/[id]/download
+├ ƒ /api/v2/portal/invites
+├ ƒ /api/v2/portal/invites/[id]/revoke
+├ ƒ /api/v2/portal/invites/accept
+├ ƒ /api/v2/portal/invoices
+├ ƒ /api/v2/portal/invoices/[id]
+├ ƒ /api/v2/portal/ledger
+├ ƒ /api/v2/portal/me
+├ ƒ /api/v2/portal/orders
+├ ƒ /api/v2/portal/orders/[id]
+├ ƒ /api/v2/portal/settings
+├ ƒ /api/v2/portal/shipments
+├ ƒ /api/v2/portal/shipments/[id]
+├ ƒ /api/v2/portal/shipments/[id]/delivery-note
+├ ƒ /api/v2/portal/summary
+├ ƒ /api/v2/production/[id]/complete
+├ ƒ /api/v2/production/bom-routing
+├ ƒ /api/v2/production/eco
+├ ƒ /api/v2/production/equipment
+├ ƒ /api/v2/production/forecast-mps
+├ ƒ /api/v2/production/materials
+├ ƒ /api/v2/production/mrp/generate-po
+├ ƒ /api/v2/production/outputs
+├ ƒ /api/v2/production/overview
+├ ƒ /api/v2/production/recommendations
+├ ƒ /api/v2/production/subcontract
+├ ƒ /api/v2/purchasing/matches
+├ ƒ /api/v2/purchasing/orders/[id]/cancel
+├ ƒ /api/v2/purchasing/orders/[id]/close
+├ ƒ /api/v2/purchasing/orders/[id]/submit
+├ ƒ /api/v2/purchasing/requisitions/[id]/submit
+├ ƒ /api/v2/purchasing/requisitions/from-shortage
+├ ƒ /api/v2/purchasing/rfqs
+├ ƒ /api/v2/purchasing/rfqs/[id]/award
+├ ƒ /api/v2/purchasing/rfqs/[id]/quotes
+├ ƒ /api/v2/qms/inspections/[id]/execute
+├ ƒ /api/v2/r/[resource]
+├ ƒ /api/v2/r/[resource]/[id]
+├ ƒ /api/v2/r/[resource]/[id]/cancel
+├ ƒ /api/v2/r/[resource]/[id]/transition
+├ ƒ /api/v2/recruiting/applications/[id]/download
+├ ƒ /api/v2/recruiting/applications/[id]/hire
+├ ƒ /api/v2/recruiting/public/[token]
+├ ƒ /api/v2/recruiting/public/[token]/submit
+├ ƒ /api/v2/recruiting/public/[token]/upload-intent
+├ ƒ /api/v2/recruiting/public/resolve
+├ ƒ /api/v2/sales-orders
+├ ƒ /api/v2/sales-orders/[id]
+├ ƒ /api/v2/sales-orders/[id]/confirm
+├ ƒ /api/v2/sales/contracts/[id]/act
+├ ƒ /api/v2/sales/crm/[id]/act
+├ ƒ /api/v2/sales/quotations/[id]/convert
+├ ƒ /api/v2/sales/returns
+├ ƒ /api/v2/sales/returns/[id]/act
+├ ƒ /api/v2/sales/summary
+├ ƒ /api/v2/service/tickets/[id]/complete
+├ ƒ /api/v2/service/tickets/[id]/parts
+├ ƒ /api/v2/shipments
+├ ƒ /api/v2/shipments/[id]/cancel
+├ ƒ /api/v2/shipments/[id]/confirm
+├ ƒ /api/v2/shipments/[id]/instruct
+├ ƒ /api/v2/shipments/direct
+├ ƒ /api/v2/shipments/picking
+├ ƒ /api/v2/stock-receipts
+├ ƒ /api/v2/trade/documents/[id]/extract
+├ ƒ /api/v2/trade/documents/[id]/review
+├ ƒ /api/v2/trade/imports
+├ ƒ /api/v2/trade/imports/[id]/allocate
+├ ƒ /api/v2/trade/imports/[id]/customs
+├ ƒ /api/v2/trade/imports/[id]/settle
+├ ƒ /api/v2/trade/letters-of-credit/[id]/check
+├ ƒ /api/warehouse/abc-xyz
+├ ƒ /api/warehouse/barcode
+├ ƒ /api/warehouse/branch-transfer
+├ ƒ /api/warehouse/capacity
+├ ƒ /api/workflow/stamp/register
+├ ○ /auth/callback
+├ ƒ /driver
+├ ○ /manifest.webmanifest
+├ ○ /robots.txt
+└ ○ /sitemap.xml
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/crawl/crawl.spec.ts:11:5 › 로컬판 전 화면 크롤 (5.5m)
+
+  Slow test file: [chromium] › tests/e2e/crawl/crawl.spec.ts (5.5m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 passed (5.6m)
+CRAWL_OUT_DIR=/home/cs3766/crawl-out/full2
+# 전 화면 크롤 결과
+
+- 실행: 2026-11-25T23:28:29.773Z · 대상 131개 · 모드 collect
+
+## 요약
+
+| 항목 | 건수 |
+|---|---|
+| 차단 응답(403·409·410·5xx·API 404) | 7 |
+| 빨간 토스트 | 1 |
+| SaaS 잔재 화면 | 87 |
+| 외부 요청(브라우저) | 0 |
+| 외부 요청(서버) | 0 |
+| 페이지 오류 | 1 |
+| 이동 실패 | 0 |
+
+## 차단 응답
+
+| 화면 | 메서드 | 경로 | 상태 | 코드 |
+|---|---|---|---|---|
+| /dashboard | GET | /api/v2/r/branches | 404 | RESOURCE_NOT_FOUND |
+| /finance/cards | GET | /api/finance/cards/codef/connection | 410 | DISABLED_IN_LOCAL_MODE |
+| /hr/my-leave | GET | /api/v2/hr/me/leave-balance | 404 | EMPLOYEE_NOT_FOUND |
+| /mobile/dashboard | GET | /api/v2/hr/me/attendance | 404 | EMPLOYEE_NOT_FOUND |
+| /mobile/dashboard | GET | /api/companies/branches | 410 | DISABLED_IN_LOCAL_MODE |
+| /settings/audit-logs | GET | /api/v2/r/branches | 404 | RESOURCE_NOT_FOUND |
+| /settings/support-access | GET | /api/v2/impersonation/sessions | 410 | DISABLED_IN_LOCAL_MODE |
+
+## 빨간 토스트
+
+| 화면 | 문구 |
+|---|---|
+| /settings/audit-logs | 지점 목록을 불러오지 못했습니다. |
+
+## SaaS 잔재
+
+| 화면 | 문구 | 결제 링크 수 |
+|---|---|---|
+| /ai-governance | 구독 | 0 |
+| /approval | 구독 | 0 |
+| /approval/enterprise | 구독 | 0 |
+| /collaboration | 구독 | 0 |
+| /collaboration/assets | 구독 | 0 |
+| /collaboration/documents | 구독 | 0 |
+| /collaboration/helpdesk | 구독 | 0 |
+| /collaboration/projects | 구독 | 0 |
+| /collaboration/rental | 구독 | 0 |
+| /collaboration?tab=branches | 구독 | 0 |
+| /collaboration?tab=calendar | 구독 | 0 |
+| /collaboration?tab=tasks | 구독 | 0 |
+| /dashboard/security | 구독 | 0 |
+| /finance | 구독 | 0 |
+| /finance/aging | 구독 | 0 |
+| /finance/analytics | 구독 | 0 |
+| /finance/bank | 구독 | 0 |
+| /finance/budget | 구독 | 0 |
+| /finance/cards | 구독 | 0 |
+| /finance/expenses | 구독 | 0 |
+| /finance/fixed-assets | 구독 | 0 |
+| /finance/general-ledger | 구독 | 0 |
+| /finance/general-ledger?tab=statements | 구독 | 0 |
+| /finance/journal-entries | 구독 | 0 |
+| /finance/tax-finance | 구독 | 0 |
+| /finance/treasury | 구독 | 0 |
+| /finance/vat | 구독 | 0 |
+| /finance/year-close | 구독 | 0 |
+| /hr | 구독 | 0 |
+| /hr/contracts | 구독 | 0 |
+| /hr/evaluation | 구독 | 0 |
+| /hr/insurances | 구독 | 0 |
+| /hr/mbo | 구독 | 0 |
+| /hr/recruiting | 구독 | 0 |
+| /hr/recruiting/logs | 구독 | 0 |
+| /hr/year-end | 구독 | 0 |
+| /hr?tab=attendance | 구독 | 0 |
+| /hr?tab=compliance | 구독 | 0 |
+| /hr?tab=leave | 구독 | 0 |
+| /hr?tab=payroll | 구독 | 0 |
+| /hr?tab=staff | 구독 | 0 |
+| /meetings | 구독 | 0 |
+| /mobile/approval | 구독 | 0 |
+| /orders | 구독 | 0 |
+| /orders/approvals | 구독 | 0 |
+| /orders/estimates | 구독 | 0 |
+| /orders/imports | 구독 | 0 |
+| /orders/inbound | 구독 | 0 |
+| /orders/inbound/inspect | 구독 | 0 |
+| /orders/purchase-orders | 구독 | 0 |
+| /orders/quality-claims | 구독 | 0 |
+| /orders/request | 구독 | 0 |
+| /orders/returns | 구독 | 0 |
+| /orders/sales-orders | 구독 | 0 |
+| /orders/shipments | 구독 | 0 |
+| /orders/trade-docs | 구독 | 0 |
+| /orders/trade-docs/lc | 구독 | 0 |
+| /production | 구독 | 0 |
+| /production/bom | 구독 | 0 |
+| /production/crp | 구독 | 0 |
+| /production/equipment | 구독 | 0 |
+| /production/forecast | 구독 | 0 |
+| /production/mps | 구독 | 0 |
+| /production/mrp | 구독 | 0 |
+| /production/qc | 구독 | 0 |
+| /production/qc/certifications | 구독 | 0 |
+| /production/routing | 구독 | 0 |
+| /production/shadow-tracker | 구독 | 0 |
+| /production/shifts | 구독 | 0 |
+| /production?tab=orders | 구독 | 0 |
+| /sales | 구독 | 0 |
+| /sales?tab=approvals | 구독 | 0 |
+| /sales?tab=collections | 구독 | 0 |
+| /sales?tab=crm | 구독 | 0 |
+| /sales?tab=orders | 구독 | 0 |
+| /sales?tab=portal | 구독 | 0 |
+| /sales?tab=pricing | 구독 | 0 |
+| /sales?tab=shipment | 구독 | 0 |
+| /scm | 구독 | 0 |
+| /scm?tab=pipeline | 구독 | 0 |
+| /scm?tab=trade | 구독 | 0 |
+| /settings/billing/history | 구독 | 0 |
+| /settings/compliance | 구독 | 0 |
+| /settings/compliance/worm | 구독 | 0 |
+| /staff | 구독 | 0 |
+| /warehouse/branch-transfer | 구독 | 0 |
+| /warehouse/clients | 구독 | 0 |
+
+## 외부 요청(브라우저)
+
+- 없음
+
+## 외부 요청(서버)
+
+- 없음
+
+## 페이지 오류
+
+| 화면 | 메시지 |
+|---|---|
+| /board/notice | Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings. |
+
+## 이동 실패
+
+- 없음
+
+## 화면별
+
+| 대상 | 최종 경로 | 응답 | 본문 글자 수 | 빈 화면 후보 | 차단 응답 수 |
+|---|---|---|---|---|---|
+| /ai-governance | /ko/ai-governance | 200 | 48 | 아니오 | 0 |
+| /analytics | /ko/analytics | 200 | 150 | 아니오 | 0 |
+| /analytics/bi | /ko/analytics/bi | 200 | 200 | 아니오 | 0 |
+| /approval | /ko/approval | 200 | 48 | 아니오 | 0 |
+| /approval/enterprise | /ko/approval/enterprise | 200 | 48 | 아니오 | 0 |
+| /billing | /ko/settings/billing | 200 | 63 | 아니오 | 0 |
+| /billing/fail | /ko/settings/billing | 200 | 63 | 아니오 | 0 |
+| /billing/success | /ko/settings/billing | 200 | 63 | 아니오 | 0 |
+| /board/notice | /ko/board/notice | 200 | 54 | 아니오 | 0 |
+| /collaboration | /ko/collaboration | 200 | 48 | 아니오 | 0 |
+| /collaboration/assets | /ko/collaboration/assets | 200 | 48 | 아니오 | 0 |
+| /collaboration/documents | /ko/collaboration/documents | 200 | 48 | 아니오 | 0 |
+| /collaboration/helpdesk | /ko/collaboration/helpdesk | 200 | 48 | 아니오 | 0 |
+| /collaboration/projects | /ko/collaboration/projects | 200 | 48 | 아니오 | 0 |
+| /collaboration/rental | /ko/collaboration/rental | 200 | 48 | 아니오 | 0 |
+| /collaboration?tab=branches | /ko/collaboration?tab=branches | 200 | 48 | 아니오 | 0 |
+| /collaboration?tab=calendar | /ko/collaboration?tab=calendar | 200 | 48 | 아니오 | 0 |
+| /collaboration?tab=tasks | /ko/collaboration?tab=tasks | 200 | 48 | 아니오 | 0 |
+| /dashboard | /ko/dashboard | 200 | 427 | 아니오 | 1 |
+| /dashboard/security | /ko/dashboard/security | 200 | 48 | 아니오 | 0 |
+| /dashboard/viewer | /ko/dashboard/viewer | 200 | 302 | 아니오 | 0 |
+| /ehs | /ko/ehs | 200 | 277 | 아니오 | 0 |
+| /finance | /ko/finance | 200 | 48 | 아니오 | 0 |
+| /finance/aging | /ko/finance/aging | 200 | 48 | 아니오 | 0 |
+| /finance/analytics | /ko/finance/analytics | 200 | 48 | 아니오 | 0 |
+| /finance/bank | /ko/finance/bank | 200 | 48 | 아니오 | 0 |
+| /finance/budget | /ko/finance/budget | 200 | 48 | 아니오 | 0 |
+| /finance/cards | /ko/finance/cards | 200 | 48 | 아니오 | 1 |
+| /finance/expenses | /ko/finance/expenses | 200 | 48 | 아니오 | 0 |
+| /finance/fixed-assets | /ko/finance/fixed-assets | 200 | 48 | 아니오 | 0 |
+| /finance/general-ledger | /ko/finance/general-ledger | 200 | 48 | 아니오 | 0 |
+| /finance/general-ledger?tab=statements | /ko/finance/general-ledger?tab=statements | 200 | 48 | 아니오 | 0 |
+| /finance/journal-entries | /ko/finance/journal-entries | 200 | 48 | 아니오 | 0 |
+| /finance/tax-finance | /ko/finance/tax-finance | 200 | 48 | 아니오 | 0 |
+| /finance/treasury | /ko/finance/treasury | 200 | 48 | 아니오 | 0 |
+| /finance/vat | /ko/finance/vat | 200 | 48 | 아니오 | 0 |
+| /finance/year-close | /ko/finance/year-close | 200 | 48 | 아니오 | 0 |
+| /hr | /ko/hr | 200 | 48 | 아니오 | 0 |
+| /hr/contracts | /ko/hr/contracts | 200 | 48 | 아니오 | 0 |
+| /hr/evaluation | /ko/hr/evaluation | 200 | 48 | 아니오 | 0 |
+| /hr/insurances | /ko/hr/insurances | 200 | 48 | 아니오 | 0 |
+| /hr/mbo | /ko/hr/mbo | 200 | 48 | 아니오 | 0 |
+| /hr/my-leave | /ko/hr/my-leave | 200 | 64 | 아니오 | 1 |
+| /hr/recruiting | /ko/hr/recruiting | 200 | 48 | 아니오 | 0 |
+| /hr/recruiting/logs | /ko/hr/recruiting/logs | 200 | 48 | 아니오 | 0 |
+| /hr/wbs-timesheet | /ko/hr/wbs-timesheet | 200 | 55 | 아니오 | 0 |
+| /hr/withholding | /ko/hr/withholding | 200 | 103 | 아니오 | 0 |
+| /hr/year-end | /ko/hr/year-end | 200 | 48 | 아니오 | 0 |
+| /hr?tab=attendance | /ko/hr?tab=attendance | 200 | 48 | 아니오 | 0 |
+| /hr?tab=compliance | /ko/hr?tab=compliance | 200 | 48 | 아니오 | 0 |
+| /hr?tab=leave | /ko/hr?tab=leave | 200 | 48 | 아니오 | 0 |
+| /hr?tab=payroll | /ko/hr?tab=payroll | 200 | 48 | 아니오 | 0 |
+| /hr?tab=staff | /ko/hr?tab=staff | 200 | 48 | 아니오 | 0 |
+| /local-tools | /ko/local-tools | 200 | 234 | 아니오 | 0 |
+| /manual | /ko/manual | 200 | 252 | 아니오 | 0 |
+| /meetings | /ko/collaboration?tab=calendar | 200 | 48 | 아니오 | 0 |
+| /mobile/approval | /ko/mobile/approval | 200 | 60 | 아니오 | 0 |
+| /mobile/dashboard | /ko/mobile/dashboard | 200 | 248 | 아니오 | 2 |
+| /mobile/notifications | /ko/mobile/notifications | 200 | 89 | 아니오 | 0 |
+| /mobile/search | /ko/mobile/search | 200 | 1767 | 아니오 | 0 |
+| /mobile/settings | /ko/mobile/settings | 200 | 319 | 아니오 | 0 |
+| /orders | /ko/orders | 200 | 48 | 아니오 | 0 |
+| /orders/approvals | /ko/approval | 200 | 48 | 아니오 | 0 |
+| /orders/edi | /ko/orders/edi | 200 | 96 | 아니오 | 0 |
+| /orders/estimates | /ko/orders/estimates | 200 | 48 | 아니오 | 0 |
+| /orders/estimates/new | /ko/orders/estimates/new | 200 | 216 | 아니오 | 0 |
+| /orders/imports | /ko/orders/imports | 200 | 48 | 아니오 | 0 |
+| /orders/inbound | /ko/orders/inbound | 200 | 48 | 아니오 | 0 |
+| /orders/inbound/inspect | /ko/orders/inbound/inspect | 200 | 48 | 아니오 | 0 |
+| /orders/inventory-audit | /ko/orders/inventory-audit | 200 | 129 | 아니오 | 0 |
+| /orders/purchase-orders | /ko/orders/purchase-orders | 200 | 48 | 아니오 | 0 |
+| /orders/quality-claims | /ko/orders/quality-claims | 200 | 48 | 아니오 | 0 |
+| /orders/quotations | /ko/orders/quotations | 200 | 68 | 아니오 | 0 |
+| /orders/request | /ko/orders/request | 200 | 48 | 아니오 | 0 |
+| /orders/returns | /ko/orders/returns | 200 | 48 | 아니오 | 0 |
+| /orders/sales-contracts | /ko/orders/sales-contracts | 200 | 117 | 아니오 | 0 |
+| /orders/sales-orders | /ko/orders/sales-orders | 200 | 48 | 아니오 | 0 |
+| /orders/shipments | /ko/orders/shipments | 200 | 48 | 아니오 | 0 |
+| /orders/shipments/new | /ko/orders/shipments/new | 200 | 241 | 아니오 | 0 |
+| /orders/trade-docs | /ko/orders/trade-docs | 200 | 48 | 아니오 | 0 |
+| /orders/trade-docs/lc | /ko/orders/trade-docs/lc | 200 | 48 | 아니오 | 0 |
+| /production | /ko/production | 200 | 48 | 아니오 | 0 |
+| /production/bom | /ko/production/bom | 200 | 48 | 아니오 | 0 |
+| /production/costing | /ko/production/costing | 200 | 213 | 아니오 | 0 |
+| /production/crp | /ko/production/crp | 200 | 48 | 아니오 | 0 |
+| /production/equipment | /ko/production/equipment | 200 | 48 | 아니오 | 0 |
+| /production/forecast | /ko/production/forecast | 200 | 48 | 아니오 | 0 |
+| /production/mps | /ko/production/mps | 200 | 48 | 아니오 | 0 |
+| /production/mrp | /ko/production/mrp | 200 | 48 | 아니오 | 0 |
+| /production/qc | /ko/production/qc | 200 | 48 | 아니오 | 0 |
+| /production/qc/certifications | /ko/production/qc/certifications | 200 | 48 | 아니오 | 0 |
+| /production/routing | /ko/production/routing | 200 | 48 | 아니오 | 0 |
+| /production/shadow-tracker | /ko/production/shadow-tracker | 200 | 48 | 아니오 | 0 |
+| /production/shifts | /ko/production/shifts | 200 | 48 | 아니오 | 0 |
+| /production/subcontract | /ko/production/subcontract | 200 | 105 | 아니오 | 0 |
+| /production?tab=orders | /ko/production?tab=orders | 200 | 48 | 아니오 | 0 |
+| /sales | /ko/sales | 200 | 48 | 아니오 | 0 |
+| /sales/samples | /ko/sales/samples | 200 | 116 | 아니오 | 0 |
+| /sales?tab=approvals | /ko/sales?tab=approvals | 200 | 48 | 아니오 | 0 |
+| /sales?tab=collections | /ko/sales?tab=collections | 200 | 48 | 아니오 | 0 |
+| /sales?tab=crm | /ko/sales?tab=crm | 200 | 48 | 아니오 | 0 |
+| /sales?tab=orders | /ko/sales?tab=orders | 200 | 48 | 아니오 | 0 |
+| /sales?tab=portal | /ko/sales?tab=portal | 200 | 48 | 아니오 | 0 |
+| /sales?tab=pricing | /ko/sales?tab=pricing | 200 | 48 | 아니오 | 0 |
+| /sales?tab=shipment | /ko/sales?tab=shipment | 200 | 48 | 아니오 | 0 |
+| /scm | /ko/scm | 200 | 48 | 아니오 | 0 |
+| /scm?tab=pipeline | /ko/scm?tab=pipeline | 200 | 48 | 아니오 | 0 |
+| /scm?tab=trade | /ko/scm?tab=trade | 200 | 48 | 아니오 | 0 |
+| /service | /ko/service | 200 | 196 | 아니오 | 0 |
+| /settings | /ko/settings | 200 | 1261 | 아니오 | 0 |
+| /settings/access-logs | /ko/settings/access-logs | 200 | 55 | 아니오 | 0 |
+| /settings/audit-logs | /ko/settings/audit-logs | 200 | 1002 | 아니오 | 1 |
+| /settings/backups | /ko/settings/backups | 200 | 187 | 아니오 | 0 |
+| /settings/billing | /ko/settings/billing | 200 | 63 | 아니오 | 0 |
+| /settings/billing/history | /ko/settings/billing/history | 200 | 116 | 아니오 | 0 |
+| /settings/compliance | /ko/settings/compliance | 200 | 48 | 아니오 | 0 |
+| /settings/compliance/worm | /ko/settings/compliance/worm | 200 | 48 | 아니오 | 0 |
+| /settings/edi | /ko/settings/edi | 200 | 97 | 아니오 | 0 |
+| /settings/privacy-requests | /ko/settings/privacy-requests | 200 | 88 | 아니오 | 0 |
+| /settings/support-access | /ko/settings/support-access | 200 | 258 | 아니오 | 1 |
+| /settings/sync-center | /ko/settings/sync-center | 200 | 97 | 아니오 | 0 |
+| /staff | /ko/hr?tab=staff | 200 | 48 | 아니오 | 0 |
+| /support | /ko/support | 200 | 72 | 아니오 | 0 |
+| /system-notices | /ko/system-notices | 200 | 77 | 아니오 | 0 |
+| /warehouse | /ko/warehouse | 200 | 315 | 아니오 | 0 |
+| /warehouse/branch-transfer | /ko/warehouse/branch-transfer | 200 | 48 | 아니오 | 0 |
+| /warehouse/clients | /ko/warehouse/clients | 200 | 48 | 아니오 | 0 |
+| /warehouse/lists/master | /ko/warehouse/lists/master | 200 | 110 | 아니오 | 0 |
+| /warehouse/serials | /ko/warehouse/serials | 200 | 94 | 아니오 | 0 |
+| /warehouse/shorts | /ko/warehouse/shorts | 200 | 145 | 아니오 | 0 |
+| /warehouse/transactions | /ko/warehouse/transactions | 200 | 125 | 아니오 | 0 |
+
+## 사이드바 항목
+
+| 경로 | 이름 |
+|---|---|
+| /dashboard | 메인 대시보드 |
+| /analytics | 경영 종합 분석 |
+| /analytics/bi | Enterprise BI |
+| /ai-governance | AI 사용 관리 |
+| /approval | 전자결재함 |
+| /approval/enterprise | 스마트 결재 라인 |
+| /collaboration | 팀 협업 대시보드 |
+| /collaboration?tab=tasks | Task 목록 |
+| /collaboration?tab=branches | 전 지점 업무 현황 |
+| /collaboration?tab=calendar | 회사 달력 |
+| /board/notice | 회사 달력 |
+| /collaboration/documents | 사내 문서함 |
+| /collaboration/helpdesk | 사내 헬프데스크 |
+| /collaboration/projects | 프로젝트 관리 (PMS) |
+| /collaboration/rental | 리스·렌탈 계약 관리 |
+| /production/qc | 품질검사 (QC) |
+| /orders/quality-claims | 품질 하자 클레임 |
+| /production/qc/certifications | 인증 관리 |
+| /ehs | 환경·산업안전 (중대재해처벌법) |
+| /finance | 회계 대시보드 |
+| /finance/journal-entries | 일반전표 |
+| /finance/general-ledger | 총계정원장 |
+| /finance/general-ledger?tab=statements | 재무제표 |
+| /finance/year-close | 연말 결산 |
+| /finance/bank | 은행 계좌 관리 |
+| /finance/treasury | 자금 집행/입출금 |
+| /finance/cards | 법인카드 관리 |
+| /finance/aging | 연체/Aging 리포트 |
+| /finance/expenses | 지출 현황 (캘린더) |
+| /finance/budget | 예산 관리 |
+| /finance/fixed-assets | 고정자산 대장 |
+| /finance/vat | 부가세 신고 |
+| /finance/tax-finance | 세금계산서 발행대장 |
+| /hr | 인사 대시보드 |
+| /hr?tab=attendance | 근태 기록 |
+| /hr?tab=leave | 연차및휴가 |
+| /hr/my-leave | 내 연차 |
+| /hr?tab=compliance | 교육/컴플라이언스 |
+| /hr?tab=staff | 임직원권한 |
+| /hr/contracts | 근로계약서 |
+| /hr/recruiting | 채용교육 컴플라이언스 |
+| /hr/recruiting/logs | 감사 로그 |
+| /hr/evaluation | 인사 평가 |
+| /hr/mbo | MBO 평가 |
+| /hr/wbs-timesheet | WBS 타임시트 |
+| /hr?tab=payroll | 급여 명세 |
+| /hr/insurances | 4대 보험 |
+| /hr/withholding | 원천세 신고 자료 |
+| /hr/year-end | 연말정산 |
+| /mobile/dashboard | 홈 |
+| /mobile/search | 검색 |
+| /mobile/notifications | 알림 |
+| /mobile/settings | 설정 |
+| /sales | 영업 대시보드 |
+| /orders/quotations | 견적 |
+| /orders/sales-contracts | 단가 계약 |
+| /sales?tab=orders | 수주 등록 |
+| /orders/sales-orders | 수주(SCM) |
+| /orders/edi | EDI 문서함 |
+| /sales?tab=approvals | 발주 결재함 |
+| /sales?tab=collections | 수금 관리 |
+| /sales?tab=shipment | 영업 출하 관리 |
+| /orders/shipments | 출하(SCM) |
+| /sales?tab=pricing | 거래처별 단가표 |
+| /sales?tab=portal | 고객 수주 포털 |
+| /sales?tab=crm | 고객 관리(CRM) |
+| /service | AS·서비스 관리 |
+| /sales/samples | 샘플 관리 |
+| /orders/estimates | 공급업체 견적 |
+| /orders/request | 구매요청서 |
+| /orders/purchase-orders | 발주 관리 |
+| /orders/inbound | 입고 및 검수 |
+| /orders/returns | 반품/회수 심사 |
+| /orders/trade-docs | 무역 서류 |
+| /orders/trade-docs/lc | 신용장 관리 |
+| /scm?tab=trade | 무역 / L/C 신용장 제시기간 검토 (UCP600) |
+| /orders/imports | 수입관리 |
+| /warehouse | 재고 대시보드 |
+| /warehouse/lists/master | 전체 재고 목록 |
+| /warehouse/shorts | 재고 부족 리포트 |
+| /orders/inventory-audit | 재고 실사/조정 |
+| /warehouse/serials | 시리얼 번호 관리 |
+| /production | MES 생산 대시보드 |
+| /production/forecast | 수요예측 |
+| /production/mps | 기준 생산 계획 (MPS) |
+| /production/bom | BOM 목록 |
+| /production/mrp | 자재소요량 (MRP) |
+| /production/crp | 능력소요계획(CRP) |
+| /production/routing | 공정/라우팅 관리 |
+| /production?tab=orders | 생산지시 현황 |
+| /production/shifts | 교대근무 관리 |
+| /production/subcontract | 외주발주 |
+| /production/costing | 원가 관리 |
+| /production/shadow-tracker | 그림자 장부 검증 |
+| /production/equipment | 설비 ․ 예지보전 |
+| /warehouse/transactions | 입출고 내역 |
+| /warehouse/branch-transfer | 지점 간 재고이동 |
+| /scm | SCM 대시보드 |
+| /scm?tab=pipeline | 통합 물류 파이프라인 |
+| /warehouse/clients | 거래처 관리 |
+
+## 사이드바에 안 보인 메뉴
+
+- 없음
+
+## 라이선스 서버 호출
+
+| 메서드 | 경로 |
+|---|---|
+| POST | /api/v1/license/activate |
+
+## 시드 상태
+
+```json
+{
+  "grantAllTrigger": 0,
+  "localSeedTrigger": 1,
+  "companyId": "01a2150a-0345-709c-a273-7eb94cdc9830",
+  "modules": [
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "A",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "AD",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "B",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "C",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.463Z",
+      "created_at": "2026-11-25T23:28:27.463Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "D",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "F",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "G",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "H",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "I",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "L",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "N",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "P",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "Q",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "S",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "T",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "U",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "X",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "Z",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    }
+  ],
+  "flagsStatus": 200,
+  "flagModules": {
+    "C": true,
+    "I": true,
+    "S": true,
+    "P": true,
+    "L": true,
+    "T": true,
+    "N": true,
+    "Q": true,
+    "F": true,
+    "H": true,
+    "A": true,
+    "G": true,
+    "U": true,
+    "B": true,
+    "D": true,
+    "Z": true,
+    "X": true,
+    "AD": true
+  }
+}
+```

@@ -1,0 +1,3152 @@
+{
+  "startedAt": "2026-11-25T22:19:43.797Z",
+  "mode": "collect",
+  "targets": [
+    "/ai-governance",
+    "/analytics",
+    "/analytics/bi",
+    "/approval",
+    "/approval/enterprise",
+    "/billing",
+    "/billing/fail",
+    "/billing/success",
+    "/board/notice",
+    "/collaboration",
+    "/collaboration/assets",
+    "/collaboration/documents",
+    "/collaboration/helpdesk",
+    "/collaboration/projects",
+    "/collaboration/rental",
+    "/collaboration?tab=branches",
+    "/collaboration?tab=calendar",
+    "/collaboration?tab=tasks",
+    "/dashboard",
+    "/dashboard/security",
+    "/dashboard/viewer",
+    "/ehs",
+    "/finance",
+    "/finance/aging",
+    "/finance/analytics",
+    "/finance/bank",
+    "/finance/budget",
+    "/finance/cards",
+    "/finance/expenses",
+    "/finance/fixed-assets",
+    "/finance/general-ledger",
+    "/finance/general-ledger?tab=statements",
+    "/finance/journal-entries",
+    "/finance/tax-finance",
+    "/finance/treasury",
+    "/finance/vat",
+    "/finance/year-close",
+    "/hr",
+    "/hr/contracts",
+    "/hr/evaluation",
+    "/hr/insurances",
+    "/hr/mbo",
+    "/hr/my-leave",
+    "/hr/recruiting",
+    "/hr/recruiting/logs",
+    "/hr/wbs-timesheet",
+    "/hr/withholding",
+    "/hr/year-end",
+    "/hr?tab=attendance",
+    "/hr?tab=compliance",
+    "/hr?tab=leave",
+    "/hr?tab=payroll",
+    "/hr?tab=staff",
+    "/local-tools",
+    "/manual",
+    "/meetings",
+    "/mobile/approval",
+    "/mobile/dashboard",
+    "/mobile/notifications",
+    "/mobile/search",
+    "/mobile/settings",
+    "/orders",
+    "/orders/approvals",
+    "/orders/edi",
+    "/orders/estimates",
+    "/orders/estimates/new",
+    "/orders/imports",
+    "/orders/inbound",
+    "/orders/inbound/inspect",
+    "/orders/inventory-audit",
+    "/orders/purchase-orders",
+    "/orders/quality-claims",
+    "/orders/quotations",
+    "/orders/request",
+    "/orders/returns",
+    "/orders/sales-contracts",
+    "/orders/sales-orders",
+    "/orders/shipments",
+    "/orders/shipments/new",
+    "/orders/trade-docs",
+    "/orders/trade-docs/lc",
+    "/production",
+    "/production/bom",
+    "/production/costing",
+    "/production/crp",
+    "/production/equipment",
+    "/production/forecast",
+    "/production/mps",
+    "/production/mrp",
+    "/production/qc",
+    "/production/qc/certifications",
+    "/production/routing",
+    "/production/shadow-tracker",
+    "/production/shifts",
+    "/production/subcontract",
+    "/production?tab=orders",
+    "/sales",
+    "/sales/samples",
+    "/sales?tab=approvals",
+    "/sales?tab=collections",
+    "/sales?tab=crm",
+    "/sales?tab=orders",
+    "/sales?tab=portal",
+    "/sales?tab=pricing",
+    "/sales?tab=shipment",
+    "/scm",
+    "/scm?tab=pipeline",
+    "/scm?tab=trade",
+    "/service",
+    "/settings",
+    "/settings/access-logs",
+    "/settings/audit-logs",
+    "/settings/backups",
+    "/settings/billing",
+    "/settings/billing/history",
+    "/settings/compliance",
+    "/settings/compliance/worm",
+    "/settings/edi",
+    "/settings/privacy-requests",
+    "/settings/support-access",
+    "/settings/sync-center",
+    "/staff",
+    "/support",
+    "/system-notices",
+    "/warehouse",
+    "/warehouse/branch-transfer",
+    "/warehouse/clients",
+    "/warehouse/lists/master",
+    "/warehouse/serials",
+    "/warehouse/shorts",
+    "/warehouse/transactions"
+  ],
+  "menuHrefs": [
+    "/approval",
+    "/approval/enterprise",
+    "/board/notice",
+    "/collaboration",
+    "/collaboration/documents",
+    "/collaboration/helpdesk",
+    "/collaboration/projects",
+    "/collaboration/rental",
+    "/collaboration?tab=branches",
+    "/collaboration?tab=calendar",
+    "/collaboration?tab=tasks",
+    "/ehs",
+    "/finance",
+    "/finance/aging",
+    "/finance/bank",
+    "/finance/budget",
+    "/finance/cards",
+    "/finance/expenses",
+    "/finance/fixed-assets",
+    "/finance/general-ledger",
+    "/finance/general-ledger?tab=statements",
+    "/finance/journal-entries",
+    "/finance/tax-finance",
+    "/finance/treasury",
+    "/finance/vat",
+    "/finance/year-close",
+    "/hr",
+    "/hr/contracts",
+    "/hr/evaluation",
+    "/hr/insurances",
+    "/hr/mbo",
+    "/hr/my-leave",
+    "/hr/recruiting",
+    "/hr/recruiting/logs",
+    "/hr/wbs-timesheet",
+    "/hr/withholding",
+    "/hr/year-end",
+    "/hr?tab=attendance",
+    "/hr?tab=compliance",
+    "/hr?tab=leave",
+    "/hr?tab=payroll",
+    "/hr?tab=staff",
+    "/orders/edi",
+    "/orders/estimates",
+    "/orders/imports",
+    "/orders/inbound",
+    "/orders/inventory-audit",
+    "/orders/purchase-orders",
+    "/orders/quality-claims",
+    "/orders/quotations",
+    "/orders/request",
+    "/orders/returns",
+    "/orders/sales-contracts",
+    "/orders/sales-orders",
+    "/orders/shipments",
+    "/orders/trade-docs",
+    "/orders/trade-docs/lc",
+    "/production",
+    "/production/bom",
+    "/production/costing",
+    "/production/crp",
+    "/production/equipment",
+    "/production/forecast",
+    "/production/mps",
+    "/production/mrp",
+    "/production/qc",
+    "/production/qc/certifications",
+    "/production/routing",
+    "/production/shadow-tracker",
+    "/production/shifts",
+    "/production/subcontract",
+    "/production?tab=orders",
+    "/sales",
+    "/sales/samples",
+    "/sales?tab=approvals",
+    "/sales?tab=collections",
+    "/sales?tab=crm",
+    "/sales?tab=orders",
+    "/sales?tab=portal",
+    "/sales?tab=pricing",
+    "/sales?tab=shipment",
+    "/scm",
+    "/scm?tab=pipeline",
+    "/scm?tab=trade",
+    "/service",
+    "/warehouse",
+    "/warehouse/branch-transfer",
+    "/warehouse/clients",
+    "/warehouse/lists/master",
+    "/warehouse/serials",
+    "/warehouse/shorts",
+    "/warehouse/transactions"
+  ],
+  "sidebar": [
+    {
+      "href": "/dashboard",
+      "text": "메인 대시보드"
+    },
+    {
+      "href": "/mobile/dashboard",
+      "text": "홈"
+    },
+    {
+      "href": "/mobile/search",
+      "text": "검색"
+    },
+    {
+      "href": "/mobile/notifications",
+      "text": "알림"
+    },
+    {
+      "href": "/mobile/settings",
+      "text": "설정"
+    }
+  ],
+  "screens": [
+    {
+      "target": "/ai-governance",
+      "finalPath": "/ko/ai-governance",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/analytics",
+      "finalPath": "/ko/analytics",
+      "status": 200,
+      "mainTextLength": 73,
+      "errorToastCount": 0,
+      "blockedCount": 1
+    },
+    {
+      "target": "/analytics/bi",
+      "finalPath": "/ko/analytics/bi",
+      "status": 200,
+      "mainTextLength": 200,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/approval",
+      "finalPath": "/ko/approval",
+      "status": 200,
+      "mainTextLength": 51,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/approval/enterprise",
+      "finalPath": "/ko/approval/enterprise",
+      "status": 200,
+      "mainTextLength": 51,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/billing",
+      "finalPath": "/ko/billing",
+      "status": 200,
+      "mainTextLength": 1627,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/billing/fail",
+      "finalPath": "/ko/billing/fail",
+      "status": 200,
+      "mainTextLength": 52,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/billing/success",
+      "finalPath": "/ko/billing/success",
+      "status": 200,
+      "mainTextLength": 38,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/board/notice",
+      "finalPath": "/ko/board/notice",
+      "status": 200,
+      "mainTextLength": 54,
+      "errorToastCount": 2,
+      "blockedCount": 2
+    },
+    {
+      "target": "/collaboration",
+      "finalPath": "/ko/collaboration",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/assets",
+      "finalPath": "/ko/collaboration/assets",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/documents",
+      "finalPath": "/ko/collaboration/documents",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/helpdesk",
+      "finalPath": "/ko/collaboration/helpdesk",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/projects",
+      "finalPath": "/ko/collaboration/projects",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/rental",
+      "finalPath": "/ko/collaboration/rental",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration?tab=branches",
+      "finalPath": "/ko/collaboration?tab=branches",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration?tab=calendar",
+      "finalPath": "/ko/collaboration?tab=calendar",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration?tab=tasks",
+      "finalPath": "/ko/collaboration?tab=tasks",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/dashboard",
+      "finalPath": "/ko/dashboard",
+      "status": 200,
+      "mainTextLength": 427,
+      "errorToastCount": 6,
+      "blockedCount": 8
+    },
+    {
+      "target": "/dashboard/security",
+      "finalPath": "/ko/dashboard/security",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/dashboard/viewer",
+      "finalPath": "/ko/dashboard/viewer",
+      "status": 200,
+      "mainTextLength": 302,
+      "errorToastCount": 2,
+      "blockedCount": 1
+    },
+    {
+      "target": "/ehs",
+      "finalPath": "/ko/ehs",
+      "status": 200,
+      "mainTextLength": 277,
+      "errorToastCount": 0,
+      "blockedCount": 4
+    },
+    {
+      "target": "/finance",
+      "finalPath": "/ko/finance",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/aging",
+      "finalPath": "/ko/finance/aging",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/analytics",
+      "finalPath": "/ko/finance/analytics",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/finance/bank",
+      "finalPath": "/ko/finance/bank",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/finance/budget",
+      "finalPath": "/ko/finance/budget",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/cards",
+      "finalPath": "/ko/finance/cards",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/finance/expenses",
+      "finalPath": "/ko/finance/expenses",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/fixed-assets",
+      "finalPath": "/ko/finance/fixed-assets",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/general-ledger",
+      "finalPath": "/ko/finance/general-ledger",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/general-ledger?tab=statements",
+      "finalPath": "/ko/finance/general-ledger?tab=statements",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/journal-entries",
+      "finalPath": "/ko/finance/journal-entries",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/finance/tax-finance",
+      "finalPath": "/ko/finance/tax-finance",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/treasury",
+      "finalPath": "/ko/finance/treasury",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/vat",
+      "finalPath": "/ko/finance/vat",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/finance/year-close",
+      "finalPath": "/ko/finance/year-close",
+      "status": 200,
+      "mainTextLength": 56,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr",
+      "finalPath": "/ko/hr",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/hr/contracts",
+      "finalPath": "/ko/hr/contracts",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/evaluation",
+      "finalPath": "/ko/hr/evaluation",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/insurances",
+      "finalPath": "/ko/hr/insurances",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/mbo",
+      "finalPath": "/ko/hr/mbo",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/my-leave",
+      "finalPath": "/ko/hr/my-leave",
+      "status": 200,
+      "mainTextLength": 57,
+      "errorToastCount": 1,
+      "blockedCount": 1
+    },
+    {
+      "target": "/hr/recruiting",
+      "finalPath": "/ko/hr/recruiting",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/recruiting/logs",
+      "finalPath": "/ko/hr/recruiting/logs",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/wbs-timesheet",
+      "finalPath": "/ko/hr/wbs-timesheet",
+      "status": 200,
+      "mainTextLength": 90,
+      "errorToastCount": 4,
+      "blockedCount": 4
+    },
+    {
+      "target": "/hr/withholding",
+      "finalPath": "/ko/hr/withholding",
+      "status": 200,
+      "mainTextLength": 125,
+      "errorToastCount": 1,
+      "blockedCount": 1
+    },
+    {
+      "target": "/hr/year-end",
+      "finalPath": "/ko/hr/year-end",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr?tab=attendance",
+      "finalPath": "/ko/hr?tab=attendance",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/hr?tab=compliance",
+      "finalPath": "/ko/hr?tab=compliance",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/hr?tab=leave",
+      "finalPath": "/ko/hr?tab=leave",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/hr?tab=payroll",
+      "finalPath": "/ko/hr?tab=payroll",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/hr?tab=staff",
+      "finalPath": "/ko/hr?tab=staff",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/local-tools",
+      "finalPath": "/ko/local-tools",
+      "status": 200,
+      "mainTextLength": 234,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/manual",
+      "finalPath": "/ko/manual",
+      "status": 200,
+      "mainTextLength": 252,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/meetings",
+      "finalPath": "/ko/collaboration?tab=calendar",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/approval",
+      "finalPath": "/ko/mobile/approval",
+      "status": 200,
+      "mainTextLength": 62,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/dashboard",
+      "finalPath": "/ko/mobile/dashboard",
+      "status": 200,
+      "mainTextLength": 243,
+      "errorToastCount": 3,
+      "blockedCount": 4
+    },
+    {
+      "target": "/mobile/notifications",
+      "finalPath": "/ko/mobile/notifications",
+      "status": 200,
+      "mainTextLength": 89,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/search",
+      "finalPath": "/ko/mobile/search",
+      "status": 200,
+      "mainTextLength": 1802,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/settings",
+      "finalPath": "/ko/mobile/settings",
+      "status": 200,
+      "mainTextLength": 319,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders",
+      "finalPath": "/ko/orders",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/approvals",
+      "finalPath": "/ko/approval",
+      "status": 200,
+      "mainTextLength": 51,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/edi",
+      "finalPath": "/ko/orders/edi",
+      "status": 200,
+      "mainTextLength": 96,
+      "errorToastCount": 1,
+      "blockedCount": 3
+    },
+    {
+      "target": "/orders/estimates",
+      "finalPath": "/ko/orders/estimates",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/estimates/new",
+      "finalPath": "/ko/orders/estimates/new",
+      "status": 200,
+      "mainTextLength": 27,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/orders/imports",
+      "finalPath": "/ko/orders/imports",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/inbound",
+      "finalPath": "/ko/orders/inbound",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/inbound/inspect",
+      "finalPath": "/ko/orders/inbound/inspect",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/inventory-audit",
+      "finalPath": "/ko/orders/inventory-audit",
+      "status": 200,
+      "mainTextLength": 113,
+      "errorToastCount": 4,
+      "blockedCount": 4
+    },
+    {
+      "target": "/orders/purchase-orders",
+      "finalPath": "/ko/orders/purchase-orders",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/quality-claims",
+      "finalPath": "/ko/orders/quality-claims",
+      "status": 200,
+      "mainTextLength": 46,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/quotations",
+      "finalPath": "/ko/orders/quotations",
+      "status": 200,
+      "mainTextLength": 73,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/orders/request",
+      "finalPath": "/ko/orders/request",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/returns",
+      "finalPath": "/ko/orders/returns",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/sales-contracts",
+      "finalPath": "/ko/orders/sales-contracts",
+      "status": 200,
+      "mainTextLength": 95,
+      "errorToastCount": 2,
+      "blockedCount": 2
+    },
+    {
+      "target": "/orders/sales-orders",
+      "finalPath": "/ko/orders/sales-orders",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/shipments",
+      "finalPath": "/ko/orders/shipments",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/shipments/new",
+      "finalPath": "/ko/orders/shipments/new",
+      "status": 200,
+      "mainTextLength": 241,
+      "errorToastCount": 4,
+      "blockedCount": 2
+    },
+    {
+      "target": "/orders/trade-docs",
+      "finalPath": "/ko/orders/trade-docs",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/trade-docs/lc",
+      "finalPath": "/ko/orders/trade-docs/lc",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production",
+      "finalPath": "/ko/production",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/bom",
+      "finalPath": "/ko/production/bom",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/costing",
+      "finalPath": "/ko/production/costing",
+      "status": 200,
+      "mainTextLength": 213,
+      "errorToastCount": 1,
+      "blockedCount": 1
+    },
+    {
+      "target": "/production/crp",
+      "finalPath": "/ko/production/crp",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/equipment",
+      "finalPath": "/ko/production/equipment",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/forecast",
+      "finalPath": "/ko/production/forecast",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/mps",
+      "finalPath": "/ko/production/mps",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/mrp",
+      "finalPath": "/ko/production/mrp",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/qc",
+      "finalPath": "/ko/production/qc",
+      "status": 200,
+      "mainTextLength": 46,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/qc/certifications",
+      "finalPath": "/ko/production/qc/certifications",
+      "status": 200,
+      "mainTextLength": 46,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/routing",
+      "finalPath": "/ko/production/routing",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/shadow-tracker",
+      "finalPath": "/ko/production/shadow-tracker",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/shifts",
+      "finalPath": "/ko/production/shifts",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/subcontract",
+      "finalPath": "/ko/production/subcontract",
+      "status": 200,
+      "mainTextLength": 105,
+      "errorToastCount": 3,
+      "blockedCount": 3
+    },
+    {
+      "target": "/production?tab=orders",
+      "finalPath": "/ko/production?tab=orders",
+      "status": 200,
+      "mainTextLength": 58,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales",
+      "finalPath": "/ko/sales",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales/samples",
+      "finalPath": "/ko/sales/samples",
+      "status": 200,
+      "mainTextLength": 116,
+      "errorToastCount": 1,
+      "blockedCount": 1
+    },
+    {
+      "target": "/sales?tab=approvals",
+      "finalPath": "/ko/sales?tab=approvals",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=collections",
+      "finalPath": "/ko/sales?tab=collections",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=crm",
+      "finalPath": "/ko/sales?tab=crm",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=orders",
+      "finalPath": "/ko/sales?tab=orders",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=portal",
+      "finalPath": "/ko/sales?tab=portal",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=pricing",
+      "finalPath": "/ko/sales?tab=pricing",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=shipment",
+      "finalPath": "/ko/sales?tab=shipment",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/scm",
+      "finalPath": "/ko/scm",
+      "status": 200,
+      "mainTextLength": 62,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/scm?tab=pipeline",
+      "finalPath": "/ko/scm?tab=pipeline",
+      "status": 200,
+      "mainTextLength": 62,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/scm?tab=trade",
+      "finalPath": "/ko/scm?tab=trade",
+      "status": 200,
+      "mainTextLength": 62,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/service",
+      "finalPath": "/ko/service",
+      "status": 200,
+      "mainTextLength": 131,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/settings",
+      "finalPath": "/ko/settings",
+      "status": 200,
+      "mainTextLength": 1367,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/access-logs",
+      "finalPath": "/ko/settings/access-logs",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/audit-logs",
+      "finalPath": "/ko/settings/audit-logs",
+      "status": 200,
+      "mainTextLength": 1002,
+      "errorToastCount": 1,
+      "blockedCount": 1
+    },
+    {
+      "target": "/settings/backups",
+      "finalPath": "/ko/settings/backups",
+      "status": 200,
+      "mainTextLength": 187,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/billing",
+      "finalPath": "/ko/settings/billing",
+      "status": 200,
+      "mainTextLength": 63,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/billing/history",
+      "finalPath": "/ko/settings/billing/history",
+      "status": 200,
+      "mainTextLength": 116,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/compliance",
+      "finalPath": "/ko/settings/compliance",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/compliance/worm",
+      "finalPath": "/ko/settings/compliance/worm",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/edi",
+      "finalPath": "/ko/settings/edi",
+      "status": 200,
+      "mainTextLength": 118,
+      "errorToastCount": 5,
+      "blockedCount": 3
+    },
+    {
+      "target": "/settings/privacy-requests",
+      "finalPath": "/ko/settings/privacy-requests",
+      "status": 200,
+      "mainTextLength": 88,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/support-access",
+      "finalPath": "/ko/settings/support-access",
+      "status": 200,
+      "mainTextLength": 258,
+      "errorToastCount": 0,
+      "blockedCount": 1
+    },
+    {
+      "target": "/settings/sync-center",
+      "finalPath": "/ko/settings/sync-center",
+      "status": 200,
+      "mainTextLength": 97,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/staff",
+      "finalPath": "/ko/hr?tab=staff",
+      "status": 200,
+      "mainTextLength": 61,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    },
+    {
+      "target": "/support",
+      "finalPath": "/ko/support",
+      "status": 200,
+      "mainTextLength": 72,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/system-notices",
+      "finalPath": "/ko/system-notices",
+      "status": 200,
+      "mainTextLength": 77,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse",
+      "finalPath": "/ko/warehouse",
+      "status": 200,
+      "mainTextLength": 293,
+      "errorToastCount": 9,
+      "blockedCount": 9
+    },
+    {
+      "target": "/warehouse/branch-transfer",
+      "finalPath": "/ko/warehouse/branch-transfer",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/clients",
+      "finalPath": "/ko/warehouse/clients",
+      "status": 200,
+      "mainTextLength": 74,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/lists/master",
+      "finalPath": "/ko/warehouse/lists/master",
+      "status": 200,
+      "mainTextLength": 93,
+      "errorToastCount": 2,
+      "blockedCount": 2
+    },
+    {
+      "target": "/warehouse/serials",
+      "finalPath": "/ko/warehouse/serials",
+      "status": 200,
+      "mainTextLength": 83,
+      "errorToastCount": 3,
+      "blockedCount": 3
+    },
+    {
+      "target": "/warehouse/shorts",
+      "finalPath": "/ko/warehouse/shorts",
+      "status": 200,
+      "mainTextLength": 123,
+      "errorToastCount": 4,
+      "blockedCount": 4
+    },
+    {
+      "target": "/warehouse/transactions",
+      "finalPath": "/ko/warehouse/transactions",
+      "status": 200,
+      "mainTextLength": 97,
+      "errorToastCount": 5,
+      "blockedCount": 5
+    }
+  ],
+  "blockedResponses": [
+    {
+      "screen": "/analytics",
+      "method": "GET",
+      "path": "/api/v2/analytics/overview",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/analytics/bi",
+      "method": "GET",
+      "path": "/api/v2/analytics/products",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/analytics/bi",
+      "method": "GET",
+      "path": "/api/v2/analytics/abc",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/board/notice",
+      "method": "GET",
+      "path": "/api/v2/r/board-posts",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/board/notice",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/warehouses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/branches",
+      "status": 404,
+      "code": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/ai/policy",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/dashboard/viewer",
+      "method": "GET",
+      "path": "/api/v2/r/downtime-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/ehs",
+      "method": "GET",
+      "path": "/api/v2/r/ehs-reviews",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/ehs",
+      "method": "GET",
+      "path": "/api/v2/r/ehs-incidents",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/ehs",
+      "method": "GET",
+      "path": "/api/v2/r/ehs-inspections",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/ehs",
+      "method": "GET",
+      "path": "/api/v2/r/ehs-risks",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/analytics",
+      "method": "GET",
+      "path": "/api/v2/engines/valuation",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/analytics",
+      "method": "GET",
+      "path": "/api/v2/r/stock-balances",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/bank",
+      "method": "GET",
+      "path": "/api/v2/finance/bank-cards",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/bank",
+      "method": "GET",
+      "path": "/api/v2/r/bank-accounts",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/cards",
+      "method": "GET",
+      "path": "/api/finance/cards/codef/connection",
+      "status": 410,
+      "code": "DISABLED_IN_LOCAL_MODE"
+    },
+    {
+      "screen": "/finance/cards",
+      "method": "GET",
+      "path": "/api/v2/r/card-transactions",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/journal-entries",
+      "method": "GET",
+      "path": "/api/v2/journal-entries",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/journal-entries",
+      "method": "GET",
+      "path": "/api/v2/journal-entries",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/vat",
+      "method": "GET",
+      "path": "/api/v2/r/vat-returns",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/finance/vat",
+      "method": "GET",
+      "path": "/api/v2/r/tax-invoices",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr/my-leave",
+      "method": "GET",
+      "path": "/api/v2/hr/me/leave-balance",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "method": "GET",
+      "path": "/api/v2/r/projects",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "method": "GET",
+      "path": "/api/v2/r/timesheets",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "method": "GET",
+      "path": "/api/v2/r/project-tasks",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr/withholding",
+      "method": "GET",
+      "path": "/api/v2/r/withholding-filings",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "method": "GET",
+      "path": "/api/v2/analytics/dashboard",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "method": "GET",
+      "path": "/api/v2/hr/me/attendance",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "method": "GET",
+      "path": "/api/v2/engines/approval/inbox",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "method": "GET",
+      "path": "/api/companies/branches",
+      "status": 410,
+      "code": "DISABLED_IN_LOCAL_MODE"
+    },
+    {
+      "screen": "/orders/edi",
+      "method": "GET",
+      "path": "/api/v2/r/edi-documents",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/edi",
+      "method": "GET",
+      "path": "/api/v2/r/edi-documents",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/edi",
+      "method": "GET",
+      "path": "/api/v2/r/edi-partners",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "method": "GET",
+      "path": "/api/v2/r/sales-quotations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "method": "GET",
+      "path": "/api/v2/r/inventory-counts",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "method": "GET",
+      "path": "/api/v2/r/warehouses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "method": "GET",
+      "path": "/api/v2/r/stock-locations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/quotations",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/quotations",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/quotations",
+      "method": "GET",
+      "path": "/api/v2/r/sales-quotations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/quotations",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/quotations",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/sales-contracts",
+      "method": "GET",
+      "path": "/api/v2/r/sales-contracts",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/sales-contracts",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/shipments/new",
+      "method": "GET",
+      "path": "/api/v2/r/sales-orders",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/orders/shipments/new",
+      "method": "GET",
+      "path": "/api/v2/r/stock-locations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/production/costing",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/production/subcontract",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/production/subcontract",
+      "method": "GET",
+      "path": "/api/v2/r/subcontract-orders",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/production/subcontract",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/sales/samples",
+      "method": "GET",
+      "path": "/api/v2/r/sample-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/service",
+      "method": "GET",
+      "path": "/api/v2/r/service-tickets",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/service",
+      "method": "GET",
+      "path": "/api/v2/r/service-tickets",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/settings/audit-logs",
+      "method": "GET",
+      "path": "/api/v2/r/branches",
+      "status": 404,
+      "code": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "screen": "/settings/edi",
+      "method": "GET",
+      "path": "/api/v2/r/edi-partners",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/settings/edi",
+      "method": "GET",
+      "path": "/api/v2/r/parties",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/settings/edi",
+      "method": "GET",
+      "path": "/api/v2/r/warehouses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/settings/support-access",
+      "method": "GET",
+      "path": "/api/v2/impersonation/sessions",
+      "status": 410,
+      "code": "DISABLED_IN_LOCAL_MODE"
+    },
+    {
+      "screen": "/staff",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/staff",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/staff",
+      "method": "GET",
+      "path": "/api/v2/r/leave-requests",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/staff",
+      "method": "GET",
+      "path": "/api/v2/r/attendance-events",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/staff",
+      "method": "GET",
+      "path": "/api/v2/r/employees",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/stock-balances",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/stock-locations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/inventory-valuation-layers",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/abc-xyz-analyses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/warehouses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/warehouses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/lists/master",
+      "method": "GET",
+      "path": "/api/v2/r/uoms",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/lists/master",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/serials",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/serials",
+      "method": "GET",
+      "path": "/api/v2/r/inventory-lots",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/serials",
+      "method": "GET",
+      "path": "/api/v2/r/inventory-serials",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "method": "GET",
+      "path": "/api/v2/r/warehouses",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "method": "GET",
+      "path": "/api/v2/r/stock-balances",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "method": "GET",
+      "path": "/api/v2/r/stock-locations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "method": "GET",
+      "path": "/api/v2/r/stock-movements",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "method": "GET",
+      "path": "/api/v2/r/stock-locations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "method": "GET",
+      "path": "/api/v2/r/items",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "method": "GET",
+      "path": "/api/v2/r/stock-locations",
+      "status": 403,
+      "code": "MODULE_DISABLED"
+    }
+  ],
+  "errorToasts": [
+    {
+      "screen": "/board/notice",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/board/notice",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard/viewer",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/dashboard/viewer",
+      "text": "데이터를 불러오지 못했습니다"
+    },
+    {
+      "screen": "/hr",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr/my-leave",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr/wbs-timesheet",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr/withholding",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/edi",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/estimates/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/inventory-audit",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/quotations",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/quotations",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/quotations",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/quotations",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/quotations",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/sales-contracts",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/sales-contracts",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/shipments/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/shipments/new",
+      "text": "수주 대장 목록을 불러오지 못했습니다."
+    },
+    {
+      "screen": "/orders/shipments/new",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/orders/shipments/new",
+      "text": "창고 목록을 불러오지 못했습니다."
+    },
+    {
+      "screen": "/production/costing",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/production/subcontract",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/production/subcontract",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/production/subcontract",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/sales/samples",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/settings/audit-logs",
+      "text": "지점 목록을 불러오지 못했습니다."
+    },
+    {
+      "screen": "/settings/edi",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/settings/edi",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/settings/edi",
+      "text": "거래처 조회에 실패했습니다."
+    },
+    {
+      "screen": "/settings/edi",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/settings/edi",
+      "text": "거래처 조회에 실패했습니다."
+    },
+    {
+      "screen": "/staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/staff",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/lists/master",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/lists/master",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/serials",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/serials",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/serials",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/shorts",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    },
+    {
+      "screen": "/warehouse/transactions",
+      "text": "이 기능은 사용 중인 모듈에 포함되어 있지 않아요.모듈 보기"
+    }
+  ],
+  "saasHits": [
+    {
+      "screen": "/ai-governance",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/approval",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/approval/enterprise",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/billing",
+      "phrases": [
+        "구독",
+        "무료 체험"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/billing/fail",
+      "phrases": [
+        "구독",
+        "요금제"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/billing/success",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration/assets",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration/documents",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration/helpdesk",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration/projects",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration/rental",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration?tab=branches",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration?tab=calendar",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/collaboration?tab=tasks",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/dashboard/security",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/aging",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/analytics",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/bank",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/budget",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/cards",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/expenses",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/fixed-assets",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/general-ledger",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/general-ledger?tab=statements",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/journal-entries",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/tax-finance",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/treasury",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/vat",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/finance/year-close",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/contracts",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/evaluation",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/insurances",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/mbo",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/recruiting",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/recruiting/logs",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr/year-end",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/meetings",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/mobile/approval",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/mobile/search",
+      "phrases": [
+        "구독",
+        "결제 수단"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/approvals",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/estimates",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/imports",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/inbound",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/inbound/inspect",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/purchase-orders",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/quality-claims",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/request",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/returns",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/sales-orders",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/shipments",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/trade-docs",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/orders/trade-docs/lc",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/bom",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/crp",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/equipment",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/forecast",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/mps",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/mrp",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/qc",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/qc/certifications",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/routing",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/shadow-tracker",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production/shifts",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/production?tab=orders",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=approvals",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=collections",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=crm",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=orders",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=portal",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=pricing",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/sales?tab=shipment",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/scm",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/scm?tab=pipeline",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/scm?tab=trade",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/settings",
+      "phrases": [
+        "구독",
+        "요금제",
+        "업그레이드"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/settings/billing",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/settings/billing/history",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/settings/compliance",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/settings/compliance/worm",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/staff",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/warehouse/branch-transfer",
+      "phrases": [],
+      "billingLinks": 1
+    },
+    {
+      "screen": "/warehouse/clients",
+      "phrases": [],
+      "billingLinks": 1
+    }
+  ],
+  "externalRequests": [],
+  "serverEgress": [],
+  "pageErrors": [
+    {
+      "screen": "/board/notice",
+      "message": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+    }
+  ],
+  "licenseCalls": [
+    {
+      "method": "POST",
+      "path": "/api/v1/license/activate"
+    }
+  ],
+  "navFailures": [],
+  "seed": {
+    "grantAllTrigger": 0,
+    "companyId": "01a214cb-0f14-7f24-8a5e-0c47d4a769ad",
+    "modules": []
+  }
+}
