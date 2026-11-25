@@ -149,3 +149,55 @@
 - 서버 외부 요청은 Node `fetch`·`http(s).request/get` 만 잡는다. 자식 프로세스나 소켓 직접 연결은 못 잡는다.
 - 빈 화면 판정은 본문 글자 수 기준이라 빈 목록 화면과 구분하지 못한다.
 - 동적 라우트(`[id]`)는 대상에서 빠진다.
+
+---
+
+# 재크롤 — 모듈 18개 시드(SEED-1) + 결제 진입점 숨김(SEED-2) 뒤
+
+- 일시: 2026-11-26 08:28~08:34 KST, 고정형 노트북(같은 환경), 기준 커밋 **3a7b9895**(lv1-e2e = SEED-1 3f3030b9 + SEED-2 f7a9d445 병합)
+- 실행: `npm run test:crawl` 수집 모드, 131화면, 5.6분, CRAWL=0
+- 병합본 검증(노트북 ~/work/lv1-e2e, 같은 커밋): tsc exit 0 · node --test 23/23 · vitest ui 8파일 34/34 · localBillingHidden 7/7
+- 원자료: `full2/crawl-result.json` · `full2/crawl-report.md` · `full2/seed.json` · `full2/license-calls.jsonl` · `full2/run.log` · `full2/server.log`
+- 요약 1차는 로컬 AI(local-ask S4-RECRAWL, 잠정)가 냈고, 숫자는 원자료(crawl-report 표·seed.json)로 클로드가 다시 셌다.
+
+## 시드 실측 (SEED-1 증명)
+
+`seed.json`: `localSeedTrigger=1`, `modules` 18행 전부 `enabled=true`·`access_mode='ON'`, `/api/v2/me/flags` 200·18개 전부 true. 결제 경로(`grantAllTrigger=0`)는 그대로다.
+
+## 전후 비교
+
+| 항목 | 기준선 (01d14cb8) | 재크롤 (3a7b9895) |
+|---|---|---|
+| 화면 | 131 (이동 실패 0) | 131 (이동 실패 0) |
+| 차단 응답 | 129 (403 124 · 410 3 · 404 2) | **7** (403 **0** · 410 3 · 404 4) |
+| 빨간 토스트 | 109 | **1** (/settings/audit-logs "지점 목록을 불러오지 못했습니다.") |
+| SaaS 잔재 화면 | 93 (결제 링크 86 · 문구 7) | 87 (결제 링크 **0** · 문구 "구독" 87) |
+| 외부 요청 | 브라우저 0 · 서버 0 | 브라우저 0 · 서버 0 (**모듈 18개 ON 상태 — D21 확정**) |
+| 라이선스 서버 호출 | activate 1회 | activate 1회 |
+| 페이지 오류 | 1 (/board/notice #418) | 1 (같음) |
+| 사이드바 안 보인 메뉴 | 91 | **0** |
+
+## 남은 SaaS 잔재 87화면 — 새 원인 (D30)
+
+결제 링크는 0이 됐지만, 옛 잠금 86화면은 여전히 `SubscriptionGuard`의 두 번째 분기에 걸린다(본문 48~56자: "모듈 이용 권한이 없습니다." + "회사 관리자에게 구독 상태와 이용 권한을 확인해 주세요.").
+
+- `src/contexts/auth/fromMeProfile.ts:36`이 `moduleAccess`를 `Object.keys(subscription?.modules ?? {})`(SaaS 구독)에서 만든다. 로컬은 구독이 없으니 마스터도 `[]`다.
+- `src/components/SubscriptionGuard.tsx`: 모듈 플래그가 켜져 `subscribed=true`가 되지만, `moduleAccess`가 배열이고 옛 ID(finance·hr…)가 없으니 `assigned=false` → `notAssigned` 분기로 잠근다.
+- 기준선 때는 플래그가 꺼져 W4 분기("모듈 보기")로 잠겼고, 지금은 같은 화면이 다른 분기로 잠긴다. 87번째는 `/settings/billing/history`(D27).
+- 고칠 자리 후보: 로컬 모드에서 마스터(또는 좌석 배정자)의 `moduleAccess`를 켜진 모듈 기준으로 만들기(fromMeProfile) — 인증 문맥 파일이라 부모 판단 뒤 계약.
+
+## 남은 결함 표
+
+| 번호 | 결함 | 재크롤 상태 | 근거 |
+|---|---|---|---|
+| D16 | `GET /api/v2/r/branches` 404 RESOURCE_NOT_FOUND | **남음** (/dashboard · /settings/audit-logs, 토스트 1건의 원인) | full2 차단 응답 표 |
+| D17 | 410 3건 | **남음** 3건 그대로: `/api/companies/branches`(/mobile/dashboard) · `/api/finance/cards/codef/connection`(/finance/cards) · `/api/v2/impersonation/sessions`(/settings/support-access) | 같음 |
+| D19 | /board/notice React #418 | **남음** | full2 페이지 오류 |
+| D20 | 늘 켜짐 화면이 옛 core 가드에 묶임 | **판정 보류** — /dashboard/security·/settings/compliance·worm 이 여전히 잠기지만 지금은 D30(모듈 권한 배열)에 먼저 걸린다. D30 뒤 다시 잰다 | full2 SaaS 잔재 표 |
+| D30 (새) | 로컬 마스터 `moduleAccess=[]` → 가드 86화면 잠금 | 새로 드러남 | 위 절 |
+| D31 (새) | `/api/v2/hr/me/leave-balance`·`/hr/me/attendance` 404 EMPLOYEE_NOT_FOUND (/hr/my-leave · /mobile/dashboard) — 로컬 마스터에 직원 행이 없다 | 새로 드러남(기준선은 403 에 가려 있었다) | full2 차단 응답 표 |
+| D27 | /settings/billing/history 구독 문구 | 남음 | full2 SaaS 잔재 표 |
+
+## 단언 모드 기준선
+
+D30 이 고쳐지기 전 상태라 이 재크롤을 `CRAWL_ASSERT=1` 기준으로 잡지 않는다. D30 뒤 한 번 더 재크롤해 그 결과를 기준으로 삼는다.

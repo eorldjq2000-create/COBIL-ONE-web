@@ -1,0 +1,2538 @@
+{
+  "startedAt": "2026-11-25T23:28:29.773Z",
+  "mode": "collect",
+  "targets": [
+    "/ai-governance",
+    "/analytics",
+    "/analytics/bi",
+    "/approval",
+    "/approval/enterprise",
+    "/billing",
+    "/billing/fail",
+    "/billing/success",
+    "/board/notice",
+    "/collaboration",
+    "/collaboration/assets",
+    "/collaboration/documents",
+    "/collaboration/helpdesk",
+    "/collaboration/projects",
+    "/collaboration/rental",
+    "/collaboration?tab=branches",
+    "/collaboration?tab=calendar",
+    "/collaboration?tab=tasks",
+    "/dashboard",
+    "/dashboard/security",
+    "/dashboard/viewer",
+    "/ehs",
+    "/finance",
+    "/finance/aging",
+    "/finance/analytics",
+    "/finance/bank",
+    "/finance/budget",
+    "/finance/cards",
+    "/finance/expenses",
+    "/finance/fixed-assets",
+    "/finance/general-ledger",
+    "/finance/general-ledger?tab=statements",
+    "/finance/journal-entries",
+    "/finance/tax-finance",
+    "/finance/treasury",
+    "/finance/vat",
+    "/finance/year-close",
+    "/hr",
+    "/hr/contracts",
+    "/hr/evaluation",
+    "/hr/insurances",
+    "/hr/mbo",
+    "/hr/my-leave",
+    "/hr/recruiting",
+    "/hr/recruiting/logs",
+    "/hr/wbs-timesheet",
+    "/hr/withholding",
+    "/hr/year-end",
+    "/hr?tab=attendance",
+    "/hr?tab=compliance",
+    "/hr?tab=leave",
+    "/hr?tab=payroll",
+    "/hr?tab=staff",
+    "/local-tools",
+    "/manual",
+    "/meetings",
+    "/mobile/approval",
+    "/mobile/dashboard",
+    "/mobile/notifications",
+    "/mobile/search",
+    "/mobile/settings",
+    "/orders",
+    "/orders/approvals",
+    "/orders/edi",
+    "/orders/estimates",
+    "/orders/estimates/new",
+    "/orders/imports",
+    "/orders/inbound",
+    "/orders/inbound/inspect",
+    "/orders/inventory-audit",
+    "/orders/purchase-orders",
+    "/orders/quality-claims",
+    "/orders/quotations",
+    "/orders/request",
+    "/orders/returns",
+    "/orders/sales-contracts",
+    "/orders/sales-orders",
+    "/orders/shipments",
+    "/orders/shipments/new",
+    "/orders/trade-docs",
+    "/orders/trade-docs/lc",
+    "/production",
+    "/production/bom",
+    "/production/costing",
+    "/production/crp",
+    "/production/equipment",
+    "/production/forecast",
+    "/production/mps",
+    "/production/mrp",
+    "/production/qc",
+    "/production/qc/certifications",
+    "/production/routing",
+    "/production/shadow-tracker",
+    "/production/shifts",
+    "/production/subcontract",
+    "/production?tab=orders",
+    "/sales",
+    "/sales/samples",
+    "/sales?tab=approvals",
+    "/sales?tab=collections",
+    "/sales?tab=crm",
+    "/sales?tab=orders",
+    "/sales?tab=portal",
+    "/sales?tab=pricing",
+    "/sales?tab=shipment",
+    "/scm",
+    "/scm?tab=pipeline",
+    "/scm?tab=trade",
+    "/service",
+    "/settings",
+    "/settings/access-logs",
+    "/settings/audit-logs",
+    "/settings/backups",
+    "/settings/billing",
+    "/settings/billing/history",
+    "/settings/compliance",
+    "/settings/compliance/worm",
+    "/settings/edi",
+    "/settings/privacy-requests",
+    "/settings/support-access",
+    "/settings/sync-center",
+    "/staff",
+    "/support",
+    "/system-notices",
+    "/warehouse",
+    "/warehouse/branch-transfer",
+    "/warehouse/clients",
+    "/warehouse/lists/master",
+    "/warehouse/serials",
+    "/warehouse/shorts",
+    "/warehouse/transactions"
+  ],
+  "menuHrefs": [
+    "/approval",
+    "/approval/enterprise",
+    "/board/notice",
+    "/collaboration",
+    "/collaboration/documents",
+    "/collaboration/helpdesk",
+    "/collaboration/projects",
+    "/collaboration/rental",
+    "/collaboration?tab=branches",
+    "/collaboration?tab=calendar",
+    "/collaboration?tab=tasks",
+    "/ehs",
+    "/finance",
+    "/finance/aging",
+    "/finance/bank",
+    "/finance/budget",
+    "/finance/cards",
+    "/finance/expenses",
+    "/finance/fixed-assets",
+    "/finance/general-ledger",
+    "/finance/general-ledger?tab=statements",
+    "/finance/journal-entries",
+    "/finance/tax-finance",
+    "/finance/treasury",
+    "/finance/vat",
+    "/finance/year-close",
+    "/hr",
+    "/hr/contracts",
+    "/hr/evaluation",
+    "/hr/insurances",
+    "/hr/mbo",
+    "/hr/my-leave",
+    "/hr/recruiting",
+    "/hr/recruiting/logs",
+    "/hr/wbs-timesheet",
+    "/hr/withholding",
+    "/hr/year-end",
+    "/hr?tab=attendance",
+    "/hr?tab=compliance",
+    "/hr?tab=leave",
+    "/hr?tab=payroll",
+    "/hr?tab=staff",
+    "/orders/edi",
+    "/orders/estimates",
+    "/orders/imports",
+    "/orders/inbound",
+    "/orders/inventory-audit",
+    "/orders/purchase-orders",
+    "/orders/quality-claims",
+    "/orders/quotations",
+    "/orders/request",
+    "/orders/returns",
+    "/orders/sales-contracts",
+    "/orders/sales-orders",
+    "/orders/shipments",
+    "/orders/trade-docs",
+    "/orders/trade-docs/lc",
+    "/production",
+    "/production/bom",
+    "/production/costing",
+    "/production/crp",
+    "/production/equipment",
+    "/production/forecast",
+    "/production/mps",
+    "/production/mrp",
+    "/production/qc",
+    "/production/qc/certifications",
+    "/production/routing",
+    "/production/shadow-tracker",
+    "/production/shifts",
+    "/production/subcontract",
+    "/production?tab=orders",
+    "/sales",
+    "/sales/samples",
+    "/sales?tab=approvals",
+    "/sales?tab=collections",
+    "/sales?tab=crm",
+    "/sales?tab=orders",
+    "/sales?tab=portal",
+    "/sales?tab=pricing",
+    "/sales?tab=shipment",
+    "/scm",
+    "/scm?tab=pipeline",
+    "/scm?tab=trade",
+    "/service",
+    "/warehouse",
+    "/warehouse/branch-transfer",
+    "/warehouse/clients",
+    "/warehouse/lists/master",
+    "/warehouse/serials",
+    "/warehouse/shorts",
+    "/warehouse/transactions"
+  ],
+  "sidebar": [
+    {
+      "href": "/dashboard",
+      "text": "메인 대시보드"
+    },
+    {
+      "href": "/analytics",
+      "text": "경영 종합 분석"
+    },
+    {
+      "href": "/analytics/bi",
+      "text": "Enterprise BI"
+    },
+    {
+      "href": "/ai-governance",
+      "text": "AI 사용 관리"
+    },
+    {
+      "href": "/approval",
+      "text": "전자결재함"
+    },
+    {
+      "href": "/approval/enterprise",
+      "text": "스마트 결재 라인"
+    },
+    {
+      "href": "/collaboration",
+      "text": "팀 협업 대시보드"
+    },
+    {
+      "href": "/collaboration?tab=tasks",
+      "text": "Task 목록"
+    },
+    {
+      "href": "/collaboration?tab=branches",
+      "text": "전 지점 업무 현황"
+    },
+    {
+      "href": "/collaboration?tab=calendar",
+      "text": "회사 달력"
+    },
+    {
+      "href": "/board/notice",
+      "text": "회사 달력"
+    },
+    {
+      "href": "/collaboration/documents",
+      "text": "사내 문서함"
+    },
+    {
+      "href": "/collaboration/helpdesk",
+      "text": "사내 헬프데스크"
+    },
+    {
+      "href": "/collaboration/projects",
+      "text": "프로젝트 관리 (PMS)"
+    },
+    {
+      "href": "/collaboration/rental",
+      "text": "리스·렌탈 계약 관리"
+    },
+    {
+      "href": "/production/qc",
+      "text": "품질검사 (QC)"
+    },
+    {
+      "href": "/orders/quality-claims",
+      "text": "품질 하자 클레임"
+    },
+    {
+      "href": "/production/qc/certifications",
+      "text": "인증 관리"
+    },
+    {
+      "href": "/ehs",
+      "text": "환경·산업안전 (중대재해처벌법)"
+    },
+    {
+      "href": "/finance",
+      "text": "회계 대시보드"
+    },
+    {
+      "href": "/finance/journal-entries",
+      "text": "일반전표"
+    },
+    {
+      "href": "/finance/general-ledger",
+      "text": "총계정원장"
+    },
+    {
+      "href": "/finance/general-ledger?tab=statements",
+      "text": "재무제표"
+    },
+    {
+      "href": "/finance/year-close",
+      "text": "연말 결산"
+    },
+    {
+      "href": "/finance/bank",
+      "text": "은행 계좌 관리"
+    },
+    {
+      "href": "/finance/treasury",
+      "text": "자금 집행/입출금"
+    },
+    {
+      "href": "/finance/cards",
+      "text": "법인카드 관리"
+    },
+    {
+      "href": "/finance/aging",
+      "text": "연체/Aging 리포트"
+    },
+    {
+      "href": "/finance/expenses",
+      "text": "지출 현황 (캘린더)"
+    },
+    {
+      "href": "/finance/budget",
+      "text": "예산 관리"
+    },
+    {
+      "href": "/finance/fixed-assets",
+      "text": "고정자산 대장"
+    },
+    {
+      "href": "/finance/vat",
+      "text": "부가세 신고"
+    },
+    {
+      "href": "/finance/tax-finance",
+      "text": "세금계산서 발행대장"
+    },
+    {
+      "href": "/hr",
+      "text": "인사 대시보드"
+    },
+    {
+      "href": "/hr?tab=attendance",
+      "text": "근태 기록"
+    },
+    {
+      "href": "/hr?tab=leave",
+      "text": "연차및휴가"
+    },
+    {
+      "href": "/hr/my-leave",
+      "text": "내 연차"
+    },
+    {
+      "href": "/hr?tab=compliance",
+      "text": "교육/컴플라이언스"
+    },
+    {
+      "href": "/hr?tab=staff",
+      "text": "임직원권한"
+    },
+    {
+      "href": "/hr/contracts",
+      "text": "근로계약서"
+    },
+    {
+      "href": "/hr/recruiting",
+      "text": "채용교육 컴플라이언스"
+    },
+    {
+      "href": "/hr/recruiting/logs",
+      "text": "감사 로그"
+    },
+    {
+      "href": "/hr/evaluation",
+      "text": "인사 평가"
+    },
+    {
+      "href": "/hr/mbo",
+      "text": "MBO 평가"
+    },
+    {
+      "href": "/hr/wbs-timesheet",
+      "text": "WBS 타임시트"
+    },
+    {
+      "href": "/hr?tab=payroll",
+      "text": "급여 명세"
+    },
+    {
+      "href": "/hr/insurances",
+      "text": "4대 보험"
+    },
+    {
+      "href": "/hr/withholding",
+      "text": "원천세 신고 자료"
+    },
+    {
+      "href": "/hr/year-end",
+      "text": "연말정산"
+    },
+    {
+      "href": "/mobile/dashboard",
+      "text": "홈"
+    },
+    {
+      "href": "/mobile/search",
+      "text": "검색"
+    },
+    {
+      "href": "/mobile/notifications",
+      "text": "알림"
+    },
+    {
+      "href": "/mobile/settings",
+      "text": "설정"
+    },
+    {
+      "href": "/sales",
+      "text": "영업 대시보드"
+    },
+    {
+      "href": "/orders/quotations",
+      "text": "견적"
+    },
+    {
+      "href": "/orders/sales-contracts",
+      "text": "단가 계약"
+    },
+    {
+      "href": "/sales?tab=orders",
+      "text": "수주 등록"
+    },
+    {
+      "href": "/orders/sales-orders",
+      "text": "수주(SCM)"
+    },
+    {
+      "href": "/orders/edi",
+      "text": "EDI 문서함"
+    },
+    {
+      "href": "/sales?tab=approvals",
+      "text": "발주 결재함"
+    },
+    {
+      "href": "/sales?tab=collections",
+      "text": "수금 관리"
+    },
+    {
+      "href": "/sales?tab=shipment",
+      "text": "영업 출하 관리"
+    },
+    {
+      "href": "/orders/shipments",
+      "text": "출하(SCM)"
+    },
+    {
+      "href": "/sales?tab=pricing",
+      "text": "거래처별 단가표"
+    },
+    {
+      "href": "/sales?tab=portal",
+      "text": "고객 수주 포털"
+    },
+    {
+      "href": "/sales?tab=crm",
+      "text": "고객 관리(CRM)"
+    },
+    {
+      "href": "/service",
+      "text": "AS·서비스 관리"
+    },
+    {
+      "href": "/sales/samples",
+      "text": "샘플 관리"
+    },
+    {
+      "href": "/orders/estimates",
+      "text": "공급업체 견적"
+    },
+    {
+      "href": "/orders/request",
+      "text": "구매요청서"
+    },
+    {
+      "href": "/orders/purchase-orders",
+      "text": "발주 관리"
+    },
+    {
+      "href": "/orders/inbound",
+      "text": "입고 및 검수"
+    },
+    {
+      "href": "/orders/returns",
+      "text": "반품/회수 심사"
+    },
+    {
+      "href": "/orders/trade-docs",
+      "text": "무역 서류"
+    },
+    {
+      "href": "/orders/trade-docs/lc",
+      "text": "신용장 관리"
+    },
+    {
+      "href": "/scm?tab=trade",
+      "text": "무역 / L/C 신용장 제시기간 검토 (UCP600)"
+    },
+    {
+      "href": "/orders/imports",
+      "text": "수입관리"
+    },
+    {
+      "href": "/warehouse",
+      "text": "재고 대시보드"
+    },
+    {
+      "href": "/warehouse/lists/master",
+      "text": "전체 재고 목록"
+    },
+    {
+      "href": "/warehouse/shorts",
+      "text": "재고 부족 리포트"
+    },
+    {
+      "href": "/orders/inventory-audit",
+      "text": "재고 실사/조정"
+    },
+    {
+      "href": "/warehouse/serials",
+      "text": "시리얼 번호 관리"
+    },
+    {
+      "href": "/production",
+      "text": "MES 생산 대시보드"
+    },
+    {
+      "href": "/production/forecast",
+      "text": "수요예측"
+    },
+    {
+      "href": "/production/mps",
+      "text": "기준 생산 계획 (MPS)"
+    },
+    {
+      "href": "/production/bom",
+      "text": "BOM 목록"
+    },
+    {
+      "href": "/production/mrp",
+      "text": "자재소요량 (MRP)"
+    },
+    {
+      "href": "/production/crp",
+      "text": "능력소요계획(CRP)"
+    },
+    {
+      "href": "/production/routing",
+      "text": "공정/라우팅 관리"
+    },
+    {
+      "href": "/production?tab=orders",
+      "text": "생산지시 현황"
+    },
+    {
+      "href": "/production/shifts",
+      "text": "교대근무 관리"
+    },
+    {
+      "href": "/production/subcontract",
+      "text": "외주발주"
+    },
+    {
+      "href": "/production/costing",
+      "text": "원가 관리"
+    },
+    {
+      "href": "/production/shadow-tracker",
+      "text": "그림자 장부 검증"
+    },
+    {
+      "href": "/production/equipment",
+      "text": "설비 ․ 예지보전"
+    },
+    {
+      "href": "/warehouse/transactions",
+      "text": "입출고 내역"
+    },
+    {
+      "href": "/warehouse/branch-transfer",
+      "text": "지점 간 재고이동"
+    },
+    {
+      "href": "/scm",
+      "text": "SCM 대시보드"
+    },
+    {
+      "href": "/scm?tab=pipeline",
+      "text": "통합 물류 파이프라인"
+    },
+    {
+      "href": "/warehouse/clients",
+      "text": "거래처 관리"
+    }
+  ],
+  "screens": [
+    {
+      "target": "/ai-governance",
+      "finalPath": "/ko/ai-governance",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/analytics",
+      "finalPath": "/ko/analytics",
+      "status": 200,
+      "mainTextLength": 150,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/analytics/bi",
+      "finalPath": "/ko/analytics/bi",
+      "status": 200,
+      "mainTextLength": 200,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/approval",
+      "finalPath": "/ko/approval",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/approval/enterprise",
+      "finalPath": "/ko/approval/enterprise",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/billing",
+      "finalPath": "/ko/settings/billing",
+      "status": 200,
+      "mainTextLength": 63,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/billing/fail",
+      "finalPath": "/ko/settings/billing",
+      "status": 200,
+      "mainTextLength": 63,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/billing/success",
+      "finalPath": "/ko/settings/billing",
+      "status": 200,
+      "mainTextLength": 63,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/board/notice",
+      "finalPath": "/ko/board/notice",
+      "status": 200,
+      "mainTextLength": 54,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration",
+      "finalPath": "/ko/collaboration",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/assets",
+      "finalPath": "/ko/collaboration/assets",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/documents",
+      "finalPath": "/ko/collaboration/documents",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/helpdesk",
+      "finalPath": "/ko/collaboration/helpdesk",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/projects",
+      "finalPath": "/ko/collaboration/projects",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration/rental",
+      "finalPath": "/ko/collaboration/rental",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration?tab=branches",
+      "finalPath": "/ko/collaboration?tab=branches",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration?tab=calendar",
+      "finalPath": "/ko/collaboration?tab=calendar",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/collaboration?tab=tasks",
+      "finalPath": "/ko/collaboration?tab=tasks",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/dashboard",
+      "finalPath": "/ko/dashboard",
+      "status": 200,
+      "mainTextLength": 427,
+      "errorToastCount": 0,
+      "blockedCount": 1
+    },
+    {
+      "target": "/dashboard/security",
+      "finalPath": "/ko/dashboard/security",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/dashboard/viewer",
+      "finalPath": "/ko/dashboard/viewer",
+      "status": 200,
+      "mainTextLength": 302,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/ehs",
+      "finalPath": "/ko/ehs",
+      "status": 200,
+      "mainTextLength": 277,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance",
+      "finalPath": "/ko/finance",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/aging",
+      "finalPath": "/ko/finance/aging",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/analytics",
+      "finalPath": "/ko/finance/analytics",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/bank",
+      "finalPath": "/ko/finance/bank",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/budget",
+      "finalPath": "/ko/finance/budget",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/cards",
+      "finalPath": "/ko/finance/cards",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 1
+    },
+    {
+      "target": "/finance/expenses",
+      "finalPath": "/ko/finance/expenses",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/fixed-assets",
+      "finalPath": "/ko/finance/fixed-assets",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/general-ledger",
+      "finalPath": "/ko/finance/general-ledger",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/general-ledger?tab=statements",
+      "finalPath": "/ko/finance/general-ledger?tab=statements",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/journal-entries",
+      "finalPath": "/ko/finance/journal-entries",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/tax-finance",
+      "finalPath": "/ko/finance/tax-finance",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/treasury",
+      "finalPath": "/ko/finance/treasury",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/vat",
+      "finalPath": "/ko/finance/vat",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/finance/year-close",
+      "finalPath": "/ko/finance/year-close",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr",
+      "finalPath": "/ko/hr",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/contracts",
+      "finalPath": "/ko/hr/contracts",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/evaluation",
+      "finalPath": "/ko/hr/evaluation",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/insurances",
+      "finalPath": "/ko/hr/insurances",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/mbo",
+      "finalPath": "/ko/hr/mbo",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/my-leave",
+      "finalPath": "/ko/hr/my-leave",
+      "status": 200,
+      "mainTextLength": 64,
+      "errorToastCount": 0,
+      "blockedCount": 1
+    },
+    {
+      "target": "/hr/recruiting",
+      "finalPath": "/ko/hr/recruiting",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/recruiting/logs",
+      "finalPath": "/ko/hr/recruiting/logs",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/wbs-timesheet",
+      "finalPath": "/ko/hr/wbs-timesheet",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/withholding",
+      "finalPath": "/ko/hr/withholding",
+      "status": 200,
+      "mainTextLength": 103,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr/year-end",
+      "finalPath": "/ko/hr/year-end",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr?tab=attendance",
+      "finalPath": "/ko/hr?tab=attendance",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr?tab=compliance",
+      "finalPath": "/ko/hr?tab=compliance",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr?tab=leave",
+      "finalPath": "/ko/hr?tab=leave",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr?tab=payroll",
+      "finalPath": "/ko/hr?tab=payroll",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/hr?tab=staff",
+      "finalPath": "/ko/hr?tab=staff",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/local-tools",
+      "finalPath": "/ko/local-tools",
+      "status": 200,
+      "mainTextLength": 234,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/manual",
+      "finalPath": "/ko/manual",
+      "status": 200,
+      "mainTextLength": 252,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/meetings",
+      "finalPath": "/ko/collaboration?tab=calendar",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/approval",
+      "finalPath": "/ko/mobile/approval",
+      "status": 200,
+      "mainTextLength": 60,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/dashboard",
+      "finalPath": "/ko/mobile/dashboard",
+      "status": 200,
+      "mainTextLength": 248,
+      "errorToastCount": 0,
+      "blockedCount": 2
+    },
+    {
+      "target": "/mobile/notifications",
+      "finalPath": "/ko/mobile/notifications",
+      "status": 200,
+      "mainTextLength": 89,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/search",
+      "finalPath": "/ko/mobile/search",
+      "status": 200,
+      "mainTextLength": 1767,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/mobile/settings",
+      "finalPath": "/ko/mobile/settings",
+      "status": 200,
+      "mainTextLength": 319,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders",
+      "finalPath": "/ko/orders",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/approvals",
+      "finalPath": "/ko/approval",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/edi",
+      "finalPath": "/ko/orders/edi",
+      "status": 200,
+      "mainTextLength": 96,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/estimates",
+      "finalPath": "/ko/orders/estimates",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/estimates/new",
+      "finalPath": "/ko/orders/estimates/new",
+      "status": 200,
+      "mainTextLength": 216,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/imports",
+      "finalPath": "/ko/orders/imports",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/inbound",
+      "finalPath": "/ko/orders/inbound",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/inbound/inspect",
+      "finalPath": "/ko/orders/inbound/inspect",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/inventory-audit",
+      "finalPath": "/ko/orders/inventory-audit",
+      "status": 200,
+      "mainTextLength": 129,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/purchase-orders",
+      "finalPath": "/ko/orders/purchase-orders",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/quality-claims",
+      "finalPath": "/ko/orders/quality-claims",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/quotations",
+      "finalPath": "/ko/orders/quotations",
+      "status": 200,
+      "mainTextLength": 68,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/request",
+      "finalPath": "/ko/orders/request",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/returns",
+      "finalPath": "/ko/orders/returns",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/sales-contracts",
+      "finalPath": "/ko/orders/sales-contracts",
+      "status": 200,
+      "mainTextLength": 117,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/sales-orders",
+      "finalPath": "/ko/orders/sales-orders",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/shipments",
+      "finalPath": "/ko/orders/shipments",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/shipments/new",
+      "finalPath": "/ko/orders/shipments/new",
+      "status": 200,
+      "mainTextLength": 241,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/trade-docs",
+      "finalPath": "/ko/orders/trade-docs",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/orders/trade-docs/lc",
+      "finalPath": "/ko/orders/trade-docs/lc",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production",
+      "finalPath": "/ko/production",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/bom",
+      "finalPath": "/ko/production/bom",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/costing",
+      "finalPath": "/ko/production/costing",
+      "status": 200,
+      "mainTextLength": 213,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/crp",
+      "finalPath": "/ko/production/crp",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/equipment",
+      "finalPath": "/ko/production/equipment",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/forecast",
+      "finalPath": "/ko/production/forecast",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/mps",
+      "finalPath": "/ko/production/mps",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/mrp",
+      "finalPath": "/ko/production/mrp",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/qc",
+      "finalPath": "/ko/production/qc",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/qc/certifications",
+      "finalPath": "/ko/production/qc/certifications",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/routing",
+      "finalPath": "/ko/production/routing",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/shadow-tracker",
+      "finalPath": "/ko/production/shadow-tracker",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/shifts",
+      "finalPath": "/ko/production/shifts",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production/subcontract",
+      "finalPath": "/ko/production/subcontract",
+      "status": 200,
+      "mainTextLength": 105,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/production?tab=orders",
+      "finalPath": "/ko/production?tab=orders",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales",
+      "finalPath": "/ko/sales",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales/samples",
+      "finalPath": "/ko/sales/samples",
+      "status": 200,
+      "mainTextLength": 116,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=approvals",
+      "finalPath": "/ko/sales?tab=approvals",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=collections",
+      "finalPath": "/ko/sales?tab=collections",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=crm",
+      "finalPath": "/ko/sales?tab=crm",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=orders",
+      "finalPath": "/ko/sales?tab=orders",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=portal",
+      "finalPath": "/ko/sales?tab=portal",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=pricing",
+      "finalPath": "/ko/sales?tab=pricing",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/sales?tab=shipment",
+      "finalPath": "/ko/sales?tab=shipment",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/scm",
+      "finalPath": "/ko/scm",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/scm?tab=pipeline",
+      "finalPath": "/ko/scm?tab=pipeline",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/scm?tab=trade",
+      "finalPath": "/ko/scm?tab=trade",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/service",
+      "finalPath": "/ko/service",
+      "status": 200,
+      "mainTextLength": 196,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings",
+      "finalPath": "/ko/settings",
+      "status": 200,
+      "mainTextLength": 1261,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/access-logs",
+      "finalPath": "/ko/settings/access-logs",
+      "status": 200,
+      "mainTextLength": 55,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/audit-logs",
+      "finalPath": "/ko/settings/audit-logs",
+      "status": 200,
+      "mainTextLength": 1002,
+      "errorToastCount": 1,
+      "blockedCount": 1
+    },
+    {
+      "target": "/settings/backups",
+      "finalPath": "/ko/settings/backups",
+      "status": 200,
+      "mainTextLength": 187,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/billing",
+      "finalPath": "/ko/settings/billing",
+      "status": 200,
+      "mainTextLength": 63,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/billing/history",
+      "finalPath": "/ko/settings/billing/history",
+      "status": 200,
+      "mainTextLength": 116,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/compliance",
+      "finalPath": "/ko/settings/compliance",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/compliance/worm",
+      "finalPath": "/ko/settings/compliance/worm",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/edi",
+      "finalPath": "/ko/settings/edi",
+      "status": 200,
+      "mainTextLength": 97,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/privacy-requests",
+      "finalPath": "/ko/settings/privacy-requests",
+      "status": 200,
+      "mainTextLength": 88,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/settings/support-access",
+      "finalPath": "/ko/settings/support-access",
+      "status": 200,
+      "mainTextLength": 258,
+      "errorToastCount": 0,
+      "blockedCount": 1
+    },
+    {
+      "target": "/settings/sync-center",
+      "finalPath": "/ko/settings/sync-center",
+      "status": 200,
+      "mainTextLength": 97,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/staff",
+      "finalPath": "/ko/hr?tab=staff",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/support",
+      "finalPath": "/ko/support",
+      "status": 200,
+      "mainTextLength": 72,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/system-notices",
+      "finalPath": "/ko/system-notices",
+      "status": 200,
+      "mainTextLength": 77,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse",
+      "finalPath": "/ko/warehouse",
+      "status": 200,
+      "mainTextLength": 315,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/branch-transfer",
+      "finalPath": "/ko/warehouse/branch-transfer",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/clients",
+      "finalPath": "/ko/warehouse/clients",
+      "status": 200,
+      "mainTextLength": 48,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/lists/master",
+      "finalPath": "/ko/warehouse/lists/master",
+      "status": 200,
+      "mainTextLength": 110,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/serials",
+      "finalPath": "/ko/warehouse/serials",
+      "status": 200,
+      "mainTextLength": 94,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/shorts",
+      "finalPath": "/ko/warehouse/shorts",
+      "status": 200,
+      "mainTextLength": 145,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    },
+    {
+      "target": "/warehouse/transactions",
+      "finalPath": "/ko/warehouse/transactions",
+      "status": 200,
+      "mainTextLength": 125,
+      "errorToastCount": 0,
+      "blockedCount": 0
+    }
+  ],
+  "blockedResponses": [
+    {
+      "screen": "/dashboard",
+      "method": "GET",
+      "path": "/api/v2/r/branches",
+      "status": 404,
+      "code": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "screen": "/finance/cards",
+      "method": "GET",
+      "path": "/api/finance/cards/codef/connection",
+      "status": 410,
+      "code": "DISABLED_IN_LOCAL_MODE"
+    },
+    {
+      "screen": "/hr/my-leave",
+      "method": "GET",
+      "path": "/api/v2/hr/me/leave-balance",
+      "status": 404,
+      "code": "EMPLOYEE_NOT_FOUND"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "method": "GET",
+      "path": "/api/v2/hr/me/attendance",
+      "status": 404,
+      "code": "EMPLOYEE_NOT_FOUND"
+    },
+    {
+      "screen": "/mobile/dashboard",
+      "method": "GET",
+      "path": "/api/companies/branches",
+      "status": 410,
+      "code": "DISABLED_IN_LOCAL_MODE"
+    },
+    {
+      "screen": "/settings/audit-logs",
+      "method": "GET",
+      "path": "/api/v2/r/branches",
+      "status": 404,
+      "code": "RESOURCE_NOT_FOUND"
+    },
+    {
+      "screen": "/settings/support-access",
+      "method": "GET",
+      "path": "/api/v2/impersonation/sessions",
+      "status": 410,
+      "code": "DISABLED_IN_LOCAL_MODE"
+    }
+  ],
+  "errorToasts": [
+    {
+      "screen": "/settings/audit-logs",
+      "text": "지점 목록을 불러오지 못했습니다."
+    }
+  ],
+  "saasHits": [
+    {
+      "screen": "/ai-governance",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/approval",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/approval/enterprise",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration/assets",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration/documents",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration/helpdesk",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration/projects",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration/rental",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration?tab=branches",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration?tab=calendar",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/collaboration?tab=tasks",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/dashboard/security",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/aging",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/analytics",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/bank",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/budget",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/cards",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/expenses",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/fixed-assets",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/general-ledger",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/general-ledger?tab=statements",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/journal-entries",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/tax-finance",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/treasury",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/vat",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/finance/year-close",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/contracts",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/evaluation",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/insurances",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/mbo",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/recruiting",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/recruiting/logs",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr/year-end",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr?tab=attendance",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr?tab=compliance",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr?tab=leave",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr?tab=payroll",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/hr?tab=staff",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/meetings",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/mobile/approval",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/approvals",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/estimates",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/imports",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/inbound",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/inbound/inspect",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/purchase-orders",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/quality-claims",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/request",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/returns",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/sales-orders",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/shipments",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/trade-docs",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/orders/trade-docs/lc",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/bom",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/crp",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/equipment",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/forecast",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/mps",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/mrp",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/qc",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/qc/certifications",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/routing",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/shadow-tracker",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production/shifts",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/production?tab=orders",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=approvals",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=collections",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=crm",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=orders",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=portal",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=pricing",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/sales?tab=shipment",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/scm",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/scm?tab=pipeline",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/scm?tab=trade",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/settings/billing/history",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/settings/compliance",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/settings/compliance/worm",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/staff",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/warehouse/branch-transfer",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    },
+    {
+      "screen": "/warehouse/clients",
+      "phrases": [
+        "구독"
+      ],
+      "billingLinks": 0
+    }
+  ],
+  "externalRequests": [],
+  "serverEgress": [],
+  "pageErrors": [
+    {
+      "screen": "/board/notice",
+      "message": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+    }
+  ],
+  "licenseCalls": [
+    {
+      "method": "POST",
+      "path": "/api/v1/license/activate"
+    }
+  ],
+  "navFailures": [],
+  "seed": {
+    "grantAllTrigger": 0,
+    "localSeedTrigger": 1,
+    "companyId": "01a2150a-0345-709c-a273-7eb94cdc9830",
+    "modules": [
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "A",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "AD",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "B",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "C",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.463Z",
+        "created_at": "2026-11-25T23:28:27.463Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "D",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "F",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "G",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "H",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "I",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "L",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "N",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "P",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "Q",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "S",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "T",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "U",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "X",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      },
+      {
+        "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+        "module_id": "Z",
+        "enabled": true,
+        "updated_at": "2026-11-25T23:28:27.464Z",
+        "created_at": "2026-11-25T23:28:27.464Z",
+        "access_mode": "ON"
+      }
+    ],
+    "flagsStatus": 200,
+    "flagModules": {
+      "C": true,
+      "I": true,
+      "S": true,
+      "P": true,
+      "L": true,
+      "T": true,
+      "N": true,
+      "Q": true,
+      "F": true,
+      "H": true,
+      "A": true,
+      "G": true,
+      "U": true,
+      "B": true,
+      "D": true,
+      "Z": true,
+      "X": true,
+      "AD": true
+    }
+  }
+}

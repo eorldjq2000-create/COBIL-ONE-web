@@ -1,0 +1,172 @@
+{
+  "grantAllTrigger": 0,
+  "localSeedTrigger": 1,
+  "companyId": "01a2150a-0345-709c-a273-7eb94cdc9830",
+  "modules": [
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "A",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "AD",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "B",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "C",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.463Z",
+      "created_at": "2026-11-25T23:28:27.463Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "D",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "F",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "G",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "H",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "I",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "L",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "N",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "P",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "Q",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "S",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "T",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "U",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "X",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    },
+    {
+      "company_id": "01a2150a-0345-709c-a273-7eb94cdc9830",
+      "module_id": "Z",
+      "enabled": true,
+      "updated_at": "2026-11-25T23:28:27.464Z",
+      "created_at": "2026-11-25T23:28:27.464Z",
+      "access_mode": "ON"
+    }
+  ],
+  "flagsStatus": 200,
+  "flagModules": {
+    "C": true,
+    "I": true,
+    "S": true,
+    "P": true,
+    "L": true,
+    "T": true,
+    "N": true,
+    "Q": true,
+    "F": true,
+    "H": true,
+    "A": true,
+    "G": true,
+    "U": true,
+    "B": true,
+    "D": true,
+    "Z": true,
+    "X": true,
+    "AD": true
+  }
+}
