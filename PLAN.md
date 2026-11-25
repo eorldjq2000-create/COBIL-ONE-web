@@ -1,456 +1,733 @@
 ---
-intent: "C-LIC1 — 코빌원 로컬판 라이선스 클라이언트를 운영 Worker 계약에 맞춘다. 지금은 Worker verify 의 409 SESSION_SUPERSEDED·403 LICENSE_INACTIVE·403 DEVICE_MISMATCH·429·400 이 모두 오프라인 48시간 티켓으로 빠져, 다른 PC 로그인·정지·만료여도 계속 쓸 수 있다. 고친 뒤: 4xx 는 전부 오류(만료 reason 은 온라인 읽기 전용), 5xx·통신 실패만 오프라인, 라이선스 로그인·티켓 쿠키 도우미와 서명된 업데이트 매니페스트 검증 도우미가 생긴다."
+intent: "C-LIC2 — 코빌원 로컬판 라이선스 배선. 지금은 로그인해도 라이선스 티켓이 발급되지 않고(티켓 쿠키를 만드는 곳이 없음), 쓰기 API 는 라이선스와 무관하게 열려 있으며, 배너는 me/license 응답 필드 이름이 달라 활성 라이선스도 남은 일 0·날짜 '-' 로 보인다. 고친 뒤: 로그인·온보딩 뒤 Worker 티켓 쿠키 발급, 로그아웃 때 삭제, 로컬 모드 쓰기 API 는 티켓 없음·다른 사용자·읽기 전용·다른 PC 로그인이면 막힘(내보내기·코드 등록은 열어 둠), 배너가 daysRemaining·licenseExpiresAt 을 읽고 409 면 로그아웃, 좌석 이관은 운영자 티켓으로, 활성화 회사 이름·기기 지문은 서버가 정한다."
 risk: high
 manual: contract-v1
-bundle: 클라이언트 라이선스 라이브러리 묶음, 배선은 C-LIC2
+bundle: 라이선스 배선 묶음(로그인·쓰기 차단·배너·온보딩), C-LIC1 의 도우미를 쓴다
 owns:
+  - src/server/local/licenseWriteGuard.ts
   - src/server/local/licenseClient.ts
-  - src/server/local/licenseSession.ts
-  - src/server/local/licenseUpdates.ts
+  - src/server/http/defineRoute.ts
   - src/server/auth/browserSessionCookie.ts
-  - src/server/local/__tests__/licenseClientContract.test.ts
-  - src/server/local/__tests__/licenseSession.test.ts
-  - src/server/local/__tests__/licenseUpdates.test.ts
+  - src/app/api/v2/local-auth/route.ts
+  - src/app/api/v2/me/license/route.ts
+  - src/components/local/LicenseStatusBanner.tsx
+  - src/lib/v2/localAuthClient.ts
+  - src/app/[lang]/register/hooks/useRegisterMasterForm.ts
+  - src/app/api/v2/local-auth/__tests__/localAuthLicense.test.ts
+  - src/components/local/__tests__/LicenseStatusBanner.license.ui.test.tsx
+  - src/server/local/__tests__/licenseWriteGuard.test.ts
+  - src/lib/v2/__tests__/localLicenseLogin.test.ts
   - PLAN.md
-  - REPORT_C-LIC1.md
-owns_source: git ls-files src/server/local/licenseClient.ts src/server/auth/browserSessionCookie.ts
-impact_source: grep -rln -e getLicenseStatus -e postLicenseServer -e isCookieSecure -e browserSessionCookie src
-tests_checked: grep -rln -e getLicenseStatus -e browserSessionCookie src/server/local/__tests__ src/server/auth/__tests__ src/server/onboarding/__tests__
-verify: "npx tsc --noEmit && npx vitest run src/server/local/__tests__/localRuntime.test.ts src/server/local/__tests__/licenseClientContract.test.ts src/server/local/__tests__/licenseSession.test.ts src/server/local/__tests__/licenseUpdates.test.ts src/server/onboarding/__tests__/localOnboardingLicense.test.ts"
+  - REPORT_C-LIC2.md
+owns_source: git ls-files src/server/local/licenseClient.ts src/server/http/defineRoute.ts src/server/auth/browserSessionCookie.ts src/app/api/v2/local-auth/route.ts src/app/api/v2/me/license/route.ts src/components/local/LicenseStatusBanner.tsx src/lib/v2/localAuthClient.ts src/app/[lang]/register/hooks/useRegisterMasterForm.ts
+impact_source: grep -rln -e transferLicenseSeat -e clearBrowserSession -e LicenseStatusBanner -e useRegisterMasterForm -e getLocalAuthClient src
+tests_checked: grep -rln -e LicenseStatusBanner -e useRegisterMasterForm -e clearBrowserSession -e getLocalAuthClient src/components src/lib src/server src/app
+verify: "node scripts/harness/modal-portal-guard.mjs && node scripts/harness/view-inline-guard.mjs && npx tsc --noEmit && npx vitest run src/app/api/v2/local-auth/__tests__/localAuthLicense.test.ts src/server/local/__tests__/licenseWriteGuard.test.ts src/lib/v2/__tests__/localLicenseLogin.test.ts src/server/local/__tests__/localRuntime.test.ts src/server/local/__tests__/licenseClientContract.test.ts src/server/local/__tests__/licenseSession.test.ts src/server/local/__tests__/licenseUpdates.test.ts src/server/onboarding/__tests__/localOnboardingLicense.test.ts src/lib/v2/requestCompany.test.ts && npx vitest run -c vitest.ui.config.mts src/components/local/__tests__/LicenseStatusBanner.license.ui.test.tsx src/components/local/__tests__/LicenseStatusBanner.ui.test.tsx src/components/auth/__tests__/w4_onboarding.ui.test.tsx"
 attempt: 1
 open:
-  - "transferLicenseSeat 입력 변경(운영자 티켓)은 me/license route 와 함께 C-LIC2 에서 한다 — 여기서 바꾸면 route 의 tsc 가 깨진다. 클로드 결정."
-  - "기존 SESSION_KICKED_BY_NEW_DEVICE 분기와 시험(localRuntime.test.ts:107-111)은 옛 Node 서버 호환으로 그대로 둔다. 클로드 결정."
+  - "쓰기 차단은 defineRoute 한 곳에만 건다. defineRoute 를 안 쓰는 쓰기 라우트(onboarding·billing webhook·files upload·invites accept·local-ai)는 이 계약 밖 — 보고서 남은 막음 표. 클로드 결정."
+  - "배너의 옛 필드 이름(remainingDays·expiresAt)은 기존 시험 LicenseStatusBanner.ui.test.tsx 가 쓰므로 지우지 않고 새 이름을 먼저 읽는다. 클로드 결정."
+  - "companyHint·deviceFingerprint 요청 필드는 옛 화면 호환으로 스키마에 남기되 쓰지 않는다(위조 방지). 클로드 결정."
 ---
 
-# C-LIC1 — 라이선스 클라이언트: 4xx 오류 표·로그인 티켓 쿠키·서명 매니페스트
+# C-LIC2 — 라이선스 배선: 로그인 티켓·쓰기 차단·배너·온보딩
 
 ## 할 일 (순서대로)
 
 ### 0. 먼저 한 줄로 답하라: 이 작업이 파일 편집 + CLI 만으로 가능한가 yes/no
 
-### 1. 실패하는 시험 먼저 — 새 파일 src/server/local/__tests__/licenseClientContract.test.ts (글자 그대로)
+### 1. 실패하는 시험 먼저 — 새 파일 두 개(글자 그대로)
+
+(1-a) 새 파일 src/app/api/v2/local-auth/__tests__/localAuthLicense.test.ts
 ```ts
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import * as jose from 'jose';
-import { getLicenseStatus } from '../licenseClient';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const DAY_MS = 86_400_000;
-const NOW = Date.UTC(2026, 10, 26, 0, 0, 0);
+const queryMock = vi.fn();
+vi.mock('@/server/db/pool', () => ({ getPool: () => ({ query: queryMock }) }));
 
-async function setupTicket() {
-  const { publicKey, privateKey } = await jose.generateKeyPair('EdDSA', { crv: 'Ed25519' });
-  process.env.LICENSE_PUBLIC_KEY_PEM = await jose.exportSPKI(publicKey);
-  process.env.LICENSE_SERVER_URL = 'http://license.invalid';
-  return new jose.SignJWT({
-    session_version: 2,
-    device_fingerprint: 'dev-a',
-    license_expires_at: new Date(NOW + 100 * DAY_MS).toISOString(),
-    plan: 'LICENSE_3Y',
-    sales_channel: 'PROMO',
-  })
-    .setProtectedHeader({ alg: 'EdDSA' })
-    .setSubject('user-1')
-    .setIssuer('cobil-license-server')
-    .setAudience('cobil-desktop')
-    .setIssuedAt(Math.floor(NOW / 1000))
-    .setExpirationTime(Math.floor(NOW / 1000) + 48 * 3600)
-    .sign(privateKey);
+import { POST } from '@/app/api/v2/local-auth/route';
+import { hashLocalPassword, signLocalAccessToken } from '@/server/auth/localAuthToken';
+
+const USER_ID = '11111111-1111-4111-8111-111111111111';
+const EMAIL = 'owner@example.test';
+const PASSWORD = 'pw-license-123';
+const ENV_KEYS = ['COBIL_LOCAL_MODE', 'LOCAL_SESSION_SECRET', 'LICENSE_SERVER_URL'] as const;
+const saved: Record<string, string | undefined> = {};
+
+function post(body: unknown, bearer?: string): Request {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (bearer) headers.authorization = `Bearer ${bearer}`;
+  return new Request('http://localhost/api/v2/local-auth', { method: 'POST', headers, body: JSON.stringify(body) });
 }
 
-const answer = (status: number, code: string, details?: Record<string, unknown>) => async () =>
-  new Response(JSON.stringify({ ok: false, error: { code, message: code, details } }), { status });
+function workerLogin(ticket: string) {
+  return vi.fn(async (_url: string, _init?: RequestInit) => Response.json({
+    ok: true, data: { ticket, sessionVersion: 2, expiresAt: 1, licenseExpiresAt: 2, daysRemaining: 30, plan: 'LICENSE_3Y' },
+  }));
+}
 
-describe('C-LIC1 license verify contract', () => {
-  const savedEnv = { ...process.env };
-  beforeEach(() => { process.env = { ...savedEnv }; });
-  afterEach(() => { process.env = savedEnv; });
+beforeEach(() => {
+  for (const k of ENV_KEYS) saved[k] = process.env[k];
+  process.env.COBIL_LOCAL_MODE = 'true';
+  process.env.LOCAL_SESSION_SECRET = 'f'.repeat(64);
+  process.env.LICENSE_SERVER_URL = 'https://license.example.test';
+  queryMock.mockReset();
+});
+afterEach(() => {
+  for (const k of ENV_KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+  vi.unstubAllGlobals();
+});
 
-  it('rejects every 4xx verify answer instead of falling back to the offline ticket', async () => {
-    const ticket = await setupTicket();
-    const cases: Array<[number, string, Record<string, unknown> | undefined, string]> = [
-      [409, 'SESSION_SUPERSEDED', undefined, 'SESSION_SUPERSEDED'],
-      [403, 'LICENSE_INACTIVE', { reason: 'suspended' }, 'LICENSE_SUSPENDED'],
-      [403, 'LICENSE_INACTIVE', { reason: 'not_found' }, 'LICENSE_INACTIVE'],
-      [403, 'DEVICE_MISMATCH', undefined, 'DEVICE_MISMATCH'],
-      [401, 'TOKEN_EXPIRED', undefined, 'INVALID_TOKEN'],
-      [429, 'IP_BLOCKED', undefined, 'IP_BLOCKED'],
-      [400, 'VALIDATION_ERROR', undefined, 'VALIDATION_ERROR'],
-    ];
-    for (const [status, code, details, expected] of cases) {
-      await expect(
-        getLicenseStatus({ ticket, nowMs: NOW, fetchImpl: answer(status, code, details) }),
-      ).rejects.toMatchObject({ code: expected, statusCode: status });
-    }
+describe('C-LIC2 local-auth license ticket', () => {
+  it('local-auth logout clears the license ticket cookie', async () => {
+    const res = await POST(post({ action: 'logout' }));
+    expect(res.status).toBe(200);
+    const cleared = res.headers.getSetCookie().find((c) => c.startsWith('cobil_license_ticket='));
+    expect(cleared).toBeDefined();
+    expect(cleared).toContain('Max-Age=0');
   });
 
-  it('turns LICENSE_INACTIVE reason expired into an online read-only result', async () => {
-    const ticket = await setupTicket();
-    const res = await getLicenseStatus({
-      ticket, nowMs: NOW, fetchImpl: answer(403, 'LICENSE_INACTIVE', { reason: 'expired', daysRemaining: -3 }),
-    });
-    expect(res).toMatchObject({ source: 'ONLINE', readOnly: true, active: false, daysRemaining: -3, dDayLabel: 'D+3', alertStage: 'EXPIRED' });
+  it('local-auth login issues an HttpOnly SameSite=Strict license ticket cookie from the worker login', async () => {
+    queryMock.mockResolvedValueOnce({ rows: [{ id: USER_ID, email: EMAIL, password_hash: hashLocalPassword(PASSWORD) }] });
+    const fetchMock = workerLogin('ticket-abc');
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await POST(post({ action: 'login', email: EMAIL, password: PASSWORD }));
+    expect(res.status).toBe(200);
+    const ticket = res.headers.getSetCookie().find((c) => c.startsWith('cobil_license_ticket='));
+    expect(ticket).toBeDefined();
+    expect(ticket).toContain('cobil_license_ticket=ticket-abc');
+    expect(ticket).toContain('HttpOnly');
+    expect(ticket).toContain('SameSite=Strict');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://license.example.test/api/v1/auth/login');
+    const sent = JSON.parse(String(init?.body));
+    expect(sent.userId).toBe(USER_ID);
+    expect(sent.deviceFingerprint).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('keeps the 48h offline ticket only for network errors and 5xx', async () => {
-    const ticket = await setupTicket();
-    const down = async () => { throw new Error('ECONNREFUSED'); };
-    for (const fetchImpl of [down, answer(500, 'INTERNAL_ERROR'), answer(503, 'EMERGENCY_LOCKDOWN')]) {
-      const res = await getLicenseStatus({ ticket, nowMs: NOW, fetchImpl });
-      expect(res.source).toBe('OFFLINE_TICKET');
-      expect(res.readOnly).toBe(false);
-    }
+  it('local-auth login still succeeds without a ticket when the license server is down', async () => {
+    queryMock.mockResolvedValueOnce({ rows: [{ id: USER_ID, email: EMAIL, password_hash: hashLocalPassword(PASSWORD) }] });
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    const res = await POST(post({ action: 'login', email: EMAIL, password: PASSWORD }));
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('cobil_license_ticket='))).toBe(false);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('cobil_auth_token='))).toBe(true);
+  });
+
+  it('license_login sends consents with the bearer user and answers licensed true', async () => {
+    const signed = await signLocalAccessToken({ id: USER_ID, email: EMAIL });
+    const fetchMock = workerLogin('ticket-xyz');
+    vi.stubGlobal('fetch', fetchMock);
+    const consents = [{ type: 'TERMS', version: '2026-10-04' }, { type: 'PRIVACY', version: '2026-10-04' }];
+    const res = await POST(post({ action: 'license_login', consents }, signed.token));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, licensed: true });
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('cobil_license_ticket=ticket-xyz'))).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(sent.userId).toBe(USER_ID);
+    expect(sent.consents).toEqual(consents);
+  });
+
+  it('license_login rejects malformed consents and a missing bearer token', async () => {
+    const signed = await signLocalAccessToken({ id: USER_ID, email: EMAIL });
+    const bad = await POST(post({ action: 'license_login', consents: [{ type: 'terms', version: '1' }] }, signed.token));
+    expect(bad.status).toBe(400);
+    const anon = await POST(post({ action: 'license_login' }));
+    expect(anon.status).toBe(401);
   });
 });
 ```
 
-### 2. src/server/local/licenseClient.ts — 오류 표
-(2-a) 45번 줄 `  INVALID_TOKEN: '유효하지 않거나 만료된 라이선스 티켓입니다',` 바로 아래에 세 줄(글자 그대로):
-```ts
-  SESSION_SUPERSEDED: '다른 PC에서 로그인되어 이 PC의 라이선스 세션이 종료되었습니다',
-  LICENSE_INACTIVE: '라이선스를 찾을 수 없거나 사용할 수 없습니다',
-  DEVICE_MISMATCH: '이 PC에 발급된 라이선스 티켓이 아닙니다',
+(1-b) 새 파일 src/components/local/__tests__/LicenseStatusBanner.license.ui.test.tsx
+```tsx
+// @vitest-environment jsdom
+import React from 'react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setAuthProviderForTest } from '@/lib/v2/auth';
+import { fakeAuth, jsonResponse } from '@/lib/v2/__tests__/fixtures';
+import LicenseStatusBanner from '@/components/local/LicenseStatusBanner';
+
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ me: { currentCompanyId: 'comp-1' }, loading: false }) }));
+vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ lang: 'KO', routeLang: 'ko', t: (k: string) => k }) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+
+describe('C-LIC2 license banner reads the me/license contract', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  let auth: ReturnType<typeof fakeAuth>;
+  let restoreAuth: () => void;
+
+  beforeEach(() => {
+    auth = fakeAuth();
+    restoreAuth = setAuthProviderForTest(auth.provider);
+    vi.stubGlobal('fetch', fetchMock.mockReset());
+  });
+  afterEach(() => {
+    cleanup();
+    restoreAuth();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows daysRemaining and licenseExpiresAt from GET /api/v2/me/license', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      active: true, valid: true, source: 'ONLINE', daysRemaining: 40, dDayLabel: 'D-40',
+      licenseExpiresAt: '2027-01-05T00:00:00.000Z', readOnly: false, alertStage: 'NONE',
+    }));
+    await act(async () => { render(<LicenseStatusBanner />); });
+    await waitFor(() => expect(screen.getByText('D-40')).toBeTruthy());
+    expect(screen.getByText(/2027-01-05/)).toBeTruthy();
+    expect(screen.getByTestId('license-status-banner').getAttribute('data-alert-tier')).toBe('ok');
+  });
+
+  it('signs out when another PC took the license session (409 SESSION_SUPERSEDED)', async () => {
+    fetchMock.mockImplementation(async (input) => (String(input).includes('/api/v2/me/license')
+      ? jsonResponse({ error: { code: 'SESSION_SUPERSEDED', message: 'x' } }, 409)
+      : new Response(null, { status: 204 })));
+    await act(async () => { render(<LicenseStatusBanner />); });
+    await waitFor(() => expect(auth.methods.signOut).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('license-status-banner')).toBeNull();
+  });
+});
 ```
-(2-b) 140번 줄 `const code = String(json?.error?.code ?? '');` 바로 아래에 한 줄(들여쓰기 6칸):
+
+### 2. src/server/auth/browserSessionCookie.ts:21 (clearBrowserSession 안)
+지금 글자 `  for (const name of ['cobil_auth_token', 'session', 'session_token', 'next-auth.session-token']) {` 를 아래 한 줄로 바꾼다(목록 끝에 이름 하나 추가, 나머지 줄은 그대로).
 ```ts
-      const reason = String(json?.error?.details?.reason ?? '');
+  for (const name of ['cobil_auth_token', 'session', 'session_token', 'next-auth.session-token', 'cobil_license_ticket']) {
 ```
-(2-c) 142번 줄 `if (code === 'LICENSE_SUSPENDED') throw new LicenseClientError(code, 403, PUBLIC_MESSAGES[code]);` 를 아래 한 줄로 바꾼다(들여쓰기 6칸):
+
+### 3. src/app/api/v2/local-auth/route.ts — 파일 전체를 아래로 바꾼다(글자 그대로)
+바뀌는 곳: import 1줄(:10 뒤), licenseLoginSchema(:33 뒤), union 1줄, login 블록 끝(:118 티켓 쿠키), license_login 분기(:130 뒤). signup·logout·update_password 는 글자 그대로.
 ```ts
-      if (code === 'LICENSE_SUSPENDED' || (code === 'LICENSE_INACTIVE' && reason === 'suspended')) throw new LicenseClientError('LICENSE_SUSPENDED', 403, PUBLIC_MESSAGES.LICENSE_SUSPENDED);
+import { z } from 'zod';
+import { getPool } from '@/server/db/pool';
+import { formatErrorResponse } from '@/server/http/errors';
+import { attachBrowserSession, clearBrowserSession } from '@/server/auth/browserSessionCookie';
+import { verifyAccessToken } from '@/server/auth/verifyAccessToken';
+import {
+  hashLocalPassword,
+  verifyLocalPassword,
+  signLocalAccessToken,
+} from '@/server/auth/localAuthToken';
+import { issueLicenseTicketCookie, licenseConsentsSchema } from '@/server/local/licenseSession';
+
+export const runtime = 'nodejs';
+
+const signupSchema = z.object({
+  action: z.literal('signup'),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(128),
+  display_name: z.string().trim().max(100).optional(),
+}).strict();
+
+const loginSchema = z.object({
+  action: z.literal('login'),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(1).max(4096),
+}).strict();
+
+const updatePasswordSchema = z.object({
+  action: z.literal('update_password'),
+  current_password: z.string().min(1).max(4096),
+  password: z.string().min(8).max(128),
+}).strict();
+
+const logoutSchema = z.object({ action: z.literal('logout') }).strict();
+// 온보딩(라이선스 활성화) 뒤 티켓을 받는다. 약관 동의 기록은 Worker 로그인에 함께 보낸다.
+const licenseLoginSchema = z.object({
+  action: z.literal('license_login'),
+  consents: licenseConsentsSchema.optional(),
+}).strict();
+const payloadSchema = z.discriminatedUnion('action', [
+  signupSchema,
+  loginSchema,
+  logoutSchema,
+  updatePasswordSchema,
+  licenseLoginSchema,
+]);
+
+function buildSessionPayload(
+  account: { id: string; email: string },
+  signed: { token: string; expiresAt: number; expiresIn: number },
+) {
+  return {
+    access_token: signed.token,
+    token_type: 'bearer',
+    expires_at: signed.expiresAt,
+    expires_in: signed.expiresIn,
+    refresh_token: '',
+    user: {
+      id: account.id,
+      email: account.email,
+      email_confirmed_at: new Date().toISOString(),
+      app_metadata: { provider: 'local' },
+      user_metadata: {},
+    },
+  };
+}
+
+export async function POST(req: Request): Promise<Response> {
+  if (process.env.COBIL_LOCAL_MODE !== 'true') {
+    return formatErrorResponse(404, 'NOT_FOUND', '로컬 인증 API가 비활성화되어 있습니다');
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return formatErrorResponse(400, 'INVALID_JSON', '올바른 JSON 요청이 아닙니다');
+  }
+
+  const parsed = payloadSchema.safeParse(body);
+  if (!parsed.success) {
+    return formatErrorResponse(400, 'VALIDATION_ERROR', '입력 형식이 올바르지 않습니다');
+  }
+
+  const data = parsed.data;
+  if (data.action === 'logout') {
+    return clearBrowserSession(Response.json({ ok: true }), req);
+  }
+
+  if (data.action === 'signup') {
+    const email = data.email.toLowerCase();
+    const passwordHash = hashLocalPassword(data.password);
+    try {
+      const res = await getPool().query<{ id: string; email: string }>(
+        `INSERT INTO app.local_auth_account (email, password_hash, display_name)
+         VALUES ($1, $2, $3) RETURNING id, email`,
+        [email, passwordHash, data.display_name ?? null],
+      );
+      const account = res.rows[0];
+      const signed = await signLocalAccessToken(account);
+      const session = buildSessionPayload(account, signed);
+      const authUser = { id: account.id, email: account.email, role: 'authenticated', payload: { exp: signed.expiresAt } };
+      return attachBrowserSession(Response.json({ session }), req, signed.token, authUser);
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
+        return formatErrorResponse(409, 'USER_ALREADY_EXISTS', '이미 등록된 이메일 계정입니다');
+      }
+      return formatErrorResponse(500, 'LOCAL_SIGNUP_FAILED', '로컬 회원가입에 실패했습니다');
+    }
+  }
+
+  if (data.action === 'login') {
+    const email = data.email.toLowerCase();
+    const res = await getPool().query<{ id: string; email: string; password_hash: string }>(
+      'SELECT id, email, password_hash FROM app.local_auth_account WHERE email = $1 LIMIT 1',
+      [email],
+    );
+    const account = res.rows[0];
+    if (!account || !verifyLocalPassword(data.password, account.password_hash)) {
+      return formatErrorResponse(401, 'INVALID_CREDENTIALS', '이메일 또는 비밀번호가 올바르지 않습니다');
+    }
+    const signed = await signLocalAccessToken({ id: account.id, email: account.email });
+    const session = buildSessionPayload({ id: account.id, email: account.email }, signed);
+    const authUser = { id: account.id, email: account.email, role: 'authenticated', payload: { exp: signed.expiresAt } };
+    const response = attachBrowserSession(Response.json({ session }), req, signed.token, authUser);
+    // 라이선스 서버가 안 되면 티켓 없이 로그인만 된다 — 쓰기는 licenseWriteGuard 가 막는다.
+    const ticketCookie = await issueLicenseTicketCookie(req, account.id);
+    if (ticketCookie) response.headers.append('Set-Cookie', ticketCookie);
+    return response;
+  }
+
+  const authHeader = req.headers.get('authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return formatErrorResponse(401, 'UNAUTHORIZED', '인증 토큰이 누락되었습니다');
+  }
+  let authUser;
+  try {
+    authUser = await verifyAccessToken(authHeader.slice(7).trim());
+  } catch {
+    return formatErrorResponse(401, 'UNAUTHORIZED', '유효하지 않거나 만료된 토큰입니다');
+  }
+
+  if (data.action === 'license_login') {
+    const ticketCookie = await issueLicenseTicketCookie(req, authUser.id, data.consents);
+    const response = Response.json({ ok: true, licensed: ticketCookie !== null });
+    if (ticketCookie) response.headers.append('Set-Cookie', ticketCookie);
+    return response;
+  }
+
+  const found = await getPool().query<{ id: string; password_hash: string }>(
+    'SELECT id, password_hash FROM app.local_auth_account WHERE id = $1::uuid LIMIT 1',
+    [authUser.id],
+  );
+  const existing = found.rows[0];
+  if (!existing || !verifyLocalPassword(data.current_password, existing.password_hash)) {
+    return formatErrorResponse(401, 'INVALID_CREDENTIALS', '현재 비밀번호가 올바르지 않습니다');
+  }
+  const nextHash = hashLocalPassword(data.password);
+  await getPool().query(
+    'UPDATE app.local_auth_account SET password_hash = $2, updated_at = clock_timestamp() WHERE id = $1::uuid',
+    [authUser.id, nextHash],
+  );
+  return Response.json({ ok: true });
+}
 ```
-(2-d) 143번 줄 `if (code === 'LICENSE_EXPIRED') {` 를 아래 한 줄로 바꾼다(블록 안 두 줄은 그대로):
+
+### 4. src/components/local/LicenseStatusBanner.tsx — 줄 바꾸기 5곳(나머지 줄은 그대로, 결과 194줄)
+(4-a) 8번 줄 `import { apiFetch } from '@/lib/apiClient';` 바로 아래에 한 줄 넣는다:
 ```ts
-      if (code === 'LICENSE_EXPIRED' || (code === 'LICENSE_INACTIVE' && reason === 'expired')) {
+import { signOut } from '@/lib/v2/auth';
 ```
-(2-e) 147번 줄 `if (res.status === 401) throw new LicenseClientError('INVALID_TOKEN', 401, PUBLIC_MESSAGES.INVALID_TOKEN);` 는 그대로 두고 바로 아래에 세 줄(들여쓰기 6칸):
+(4-b) 19번 줄 `  expires_at?: string | number | null;` 바로 아래에 한 줄 넣는다:
 ```ts
-      if (res.status >= 400 && res.status < 500) {
-        throw new LicenseClientError(code || 'LICENSE_REJECTED', res.status, PUBLIC_MESSAGES[code] ?? '라이선스 서버가 요청을 거절했습니다');
+  daysRemaining?: number; licenseExpiresAt?: string | null;
+```
+(4-c) 38번 줄 `  const rawExp = raw.expiresAt ?? raw.expires_at ?? null;` 를 아래 한 줄로 바꾼다:
+```ts
+  const rawExp = raw.licenseExpiresAt ?? raw.expiresAt ?? raw.expires_at ?? null;
+```
+(4-d) 42번 줄 `  const rawDays = typeof raw.remainingDays === 'number'` 를 아래 한 줄로 바꾼다(다음 줄 `    ? raw.remainingDays` 부터는 그대로 — 새 앞부분이 옛 조건 앞에 붙는 모양):
+```ts
+  const rawDays = typeof raw.daysRemaining === 'number' ? raw.daysRemaining : typeof raw.remainingDays === 'number'
+```
+(4-e) loadLicense 안 99번 줄 `      if (!res.ok) {` 바로 위에 아래 세 줄을 넣고, 108번 줄 `  }, [authLoading, companyId]);` 를 `  }, [authLoading, companyId, routeLang]);` 로 바꾼다:
+```ts
+      if (res.status === 409) {
+        setLicense(null); await signOut().catch(() => undefined); window.location.assign(`/${routeLang}/login`); return;
       }
 ```
-(2-f) 164번 줄 `async function postLicenseServer<T>(` 맨 앞에 `export ` 를 붙인다(나머지 글자 그대로).
 
-입력 변형별 기대 결과(getLicenseStatus, ticket 있음, LICENSE_SERVER_URL 있음):
-| 서버 응답 | 결과 |
-|---|---|
-| 200 ok:true | ONLINE 결과(지금과 같음) |
-| 409 SESSION_SUPERSEDED | throw code SESSION_SUPERSEDED, statusCode 409 |
-| 403 LICENSE_INACTIVE reason expired | ONLINE readOnly true, daysRemaining = details.daysRemaining |
-| 403 LICENSE_INACTIVE reason suspended | throw LICENSE_SUSPENDED 403 |
-| 403 LICENSE_INACTIVE reason not_found·없음 | throw LICENSE_INACTIVE 403 |
-| 403 DEVICE_MISMATCH · 429 IP_BLOCKED · 400 | throw 그 code, 그 status |
-| 401 (TOKEN_EXPIRED·INVALID_TOKEN·code 없음) | throw INVALID_TOKEN 401 (기존 147번 줄) |
-| 401 SESSION_KICKED_BY_NEW_DEVICE | throw 그 code 401 (기존 141번 줄) |
-| 5xx · fetch throw · JSON 깨짐 | 오프라인 티켓 검증(지금과 같음) |
-
-### 3. src/server/auth/browserSessionCookie.ts:3
-`function isCookieSecure(request: Request): boolean {` 맨 앞에 `export ` 를 붙인다. 그 밖의 줄은 손대지 않는다.
-
-### 4. 새 파일 src/server/local/licenseSession.ts (글자 그대로)
+### 5. 새 파일 src/server/local/licenseWriteGuard.ts (글자 그대로)
 ```ts
 import { createHash } from 'node:crypto';
-import os from 'node:os';
-import { z } from 'zod';
-import { isCookieSecure } from '@/server/auth/browserSessionCookie';
-import { postLicenseServer } from './licenseClient';
+import { HttpError } from '@/server/http/errors';
+import { getLicenseStatus, LicenseClientError, type LicenseStatusResult } from './licenseClient';
+import { computeDeviceFingerprint, readLicenseTicket } from './licenseSession';
 
-export const LICENSE_TICKET_COOKIE = 'cobil_license_ticket';
-const TICKET_MAX_AGE_SEC = 48 * 3600;
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const CACHE_MS = 5 * 60 * 1000;
+// 라이선스가 막혀도 열어 둘 쓰기: 코드 등록·좌석 이관, 자기 자료 내보내기(읽기 전용 기간 포함).
+const EXEMPT_PREFIXES = ['/api/v2/me/license', '/api/v2/exports', '/api/v2/analytics/export', '/api/v2/documents/hwp/export'];
+// ponytail: 프로세스 메모리 캐시(쓸 수 있음 결과만 5분). 서버 프로세스가 여럿이 되면 공유 저장소로 옮긴다.
+const writableCache = new Map<string, { userId: string; until: number }>();
 
-export const licenseConsentsSchema = z
-  .array(z.object({ type: z.string().regex(/^[A-Z_]{2,32}$/), version: z.string().min(1).max(32) }).strict())
-  .max(10);
-export type LicenseConsent = z.infer<typeof licenseConsentsSchema>[number];
+type StatusFn = (params: { ticket?: string; deviceFingerprint?: string; nowMs?: number }) => Promise<LicenseStatusResult>;
 
-export interface LicenseLoginResult {
-  ticket: string; sessionVersion: number; expiresAt: number; licenseExpiresAt: number; daysRemaining: number; plan: string;
+export function clearLicenseWriteGuardCache(): void {
+  writableCache.clear();
 }
 
-// ponytail: 호스트 이름·CPU 가 바뀌면 지문이 바뀌어 DEVICE_MISMATCH → 다시 로그인. 하드웨어 ID 가 필요해지면 그때 바꾼다.
-export function computeDeviceFingerprint(): string {
-  const cpu = os.cpus()[0]?.model ?? '';
-  return createHash('sha256').update([os.hostname(), os.platform(), os.arch(), cpu, String(os.totalmem())].join('|')).digest('hex');
+function isExempt(pathname: string): boolean {
+  return EXEMPT_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-export function loginLicenseSession(input: { userId: string; consents?: LicenseConsent[] }, f?: typeof fetch) {
-  return postLicenseServer<LicenseLoginResult>(
-    '/api/v1/auth/login',
-    { ['userId']: input.userId, deviceFingerprint: computeDeviceFingerprint(), consents: input.consents },
-    f,
-  );
-}
-
-function ticketCookie(value: string, maxAge: number, secure: boolean): string {
-  return `${LICENSE_TICKET_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
-}
-
-export async function issueLicenseTicketCookie(
-  request: Request, userId: string, consents?: LicenseConsent[], f?: typeof fetch,
-): Promise<string | null> {
+export async function assertLocalLicenseWritable(
+  req: Request,
+  userId: string,
+  deps: { nowMs?: number; getStatus?: StatusFn } = {},
+): Promise<void> {
+  if (process.env.COBIL_LOCAL_MODE !== 'true' || !WRITE_METHODS.has(req.method)) return;
+  if (isExempt(new URL(req.url).pathname)) return;
+  const ticket = readLicenseTicket(req);
+  if (!ticket) throw new HttpError(403, 'LICENSE_TICKET_REQUIRED', '라이선스 로그인이 필요합니다. 다시 로그인해 주세요');
+  const nowMs = deps.nowMs ?? Date.now();
+  const key = createHash('sha256').update(ticket).digest('hex');
+  const hit = writableCache.get(key);
+  if (hit && hit.until > nowMs && hit.userId === userId) return;
+  let status: LicenseStatusResult;
   try {
-    const { ticket } = await loginLicenseSession({ userId, consents }, f);
-    if (typeof ticket !== 'string' || !ticket) return null;
-    return ticketCookie(encodeURIComponent(ticket), TICKET_MAX_AGE_SEC, isCookieSecure(request));
-  } catch {
-    return null;
+    status = await (deps.getStatus ?? getLicenseStatus)({ ticket, deviceFingerprint: computeDeviceFingerprint(), nowMs });
+  } catch (err) {
+    writableCache.delete(key);
+    if (err instanceof LicenseClientError) throw new HttpError(err.statusCode, err.code, err.publicMessage);
+    throw new HttpError(403, 'LICENSE_INVALID', '라이선스를 확인할 수 없습니다');
   }
+  if (status.user_id !== userId) throw new HttpError(403, 'LICENSE_USER_MISMATCH', '로그인한 사용자의 라이선스가 아닙니다');
+  if (status.readOnly || !status.active) throw new HttpError(403, 'LICENSE_READ_ONLY', '라이선스가 만료되어 읽기 전용입니다');
+  writableCache.set(key, { userId, until: nowMs + CACHE_MS });
+}
+```
+
+### 6. 새 파일 src/server/local/__tests__/licenseWriteGuard.test.ts (글자 그대로)
+```ts
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assertLocalLicenseWritable, clearLicenseWriteGuardCache } from '@/server/local/licenseWriteGuard';
+import { LicenseClientError, type LicenseStatusResult } from '@/server/local/licenseClient';
+
+type StatusParams = { ticket?: string; deviceFingerprint?: string; nowMs?: number };
+const USER = 'user-1';
+const NOW = Date.parse('2026-11-26T00:00:00.000Z');
+
+function req(method: string, path: string, ticket?: string): Request {
+  const headers: Record<string, string> = {};
+  if (ticket) headers.cookie = `cobil_license_ticket=${encodeURIComponent(ticket)}`;
+  return new Request(`http://localhost${path}`, { method, headers });
 }
 
-export function clearLicenseTicket(response: Response, request: Request): Response {
-  response.headers.append('Set-Cookie', ticketCookie('', 0, isCookieSecure(request)));
-  return response;
+function status(over: Partial<LicenseStatusResult> = {}): LicenseStatusResult {
+  return { active: true, valid: true, source: 'ONLINE', user_id: USER, daysRemaining: 100, dDayLabel: 'D-100', readOnly: false, alertStage: 'NONE', ...over };
 }
 
-export function readLicenseTicket(req: Request): string | undefined {
-  const header = req.headers.get('x-license-ticket')?.trim();
-  if (header) return header;
-  for (const part of (req.headers.get('cookie') ?? '').split(';')) {
-    const [k, ...rest] = part.trim().split('=');
-    if (k !== LICENSE_TICKET_COOKIE || rest.length === 0) continue;
-    try {
-      return decodeURIComponent(rest.join('=')) || undefined;
-    } catch {
-      return undefined;
+let prevLocal: string | undefined;
+beforeEach(() => {
+  prevLocal = process.env.COBIL_LOCAL_MODE;
+  process.env.COBIL_LOCAL_MODE = 'true';
+  clearLicenseWriteGuardCache();
+});
+afterEach(() => {
+  if (prevLocal === undefined) delete process.env.COBIL_LOCAL_MODE;
+  else process.env.COBIL_LOCAL_MODE = prevLocal;
+});
+
+describe('C-LIC2 local license write guard', () => {
+  it('does nothing outside local mode, for reads, and for exempt export/license paths', async () => {
+    const getStatus = vi.fn(async (_p: StatusParams) => status());
+    delete process.env.COBIL_LOCAL_MODE;
+    await expect(assertLocalLicenseWritable(req('POST', '/api/v2/sales'), USER, { getStatus })).resolves.toBeUndefined();
+    process.env.COBIL_LOCAL_MODE = 'true';
+    await expect(assertLocalLicenseWritable(req('GET', '/api/v2/sales'), USER, { getStatus })).resolves.toBeUndefined();
+    for (const p of ['/api/v2/me/license', '/api/v2/exports', '/api/v2/exports/abc/download', '/api/v2/analytics/export', '/api/v2/documents/hwp/export']) {
+      await expect(assertLocalLicenseWritable(req('POST', p), USER, { getStatus })).resolves.toBeUndefined();
     }
-  }
-  return undefined;
-}
+    expect(getStatus).not.toHaveBeenCalled();
+  });
+
+  it('blocks writes without a ticket, for another user, and when read-only', async () => {
+    await expect(assertLocalLicenseWritable(req('POST', '/api/v2/sales'), USER, { getStatus: vi.fn(async (_p: StatusParams) => status()) }))
+      .rejects.toMatchObject({ status: 403, code: 'LICENSE_TICKET_REQUIRED' });
+    await expect(assertLocalLicenseWritable(req('POST', '/api/v2/sales', 't1'), USER, { nowMs: NOW, getStatus: vi.fn(async (_p: StatusParams) => status({ user_id: 'someone-else' })) }))
+      .rejects.toMatchObject({ status: 403, code: 'LICENSE_USER_MISMATCH' });
+    await expect(assertLocalLicenseWritable(req('PATCH', '/api/v2/sales', 't2'), USER, { nowMs: NOW, getStatus: vi.fn(async (_p: StatusParams) => status({ readOnly: true, active: false })) }))
+      .rejects.toMatchObject({ status: 403, code: 'LICENSE_READ_ONLY' });
+  });
+
+  it('turns a superseded session into 409 SESSION_SUPERSEDED', async () => {
+    const getStatus = vi.fn(async (_p: StatusParams): Promise<LicenseStatusResult> => {
+      throw new LicenseClientError('SESSION_SUPERSEDED', 409, '다른 PC에서 로그인되었습니다');
+    });
+    await expect(assertLocalLicenseWritable(req('DELETE', '/api/v2/sales/1', 't3'), USER, { nowMs: NOW, getStatus }))
+      .rejects.toMatchObject({ status: 409, code: 'SESSION_SUPERSEDED' });
+  });
+
+  it('checks with the server device fingerprint and caches a writable answer for five minutes', async () => {
+    const getStatus = vi.fn(async (_p: StatusParams) => status());
+    await assertLocalLicenseWritable(req('POST', '/api/v2/sales', 't4'), USER, { nowMs: NOW, getStatus });
+    await assertLocalLicenseWritable(req('POST', '/api/v2/sales', 't4'), USER, { nowMs: NOW + 4 * 60_000, getStatus });
+    expect(getStatus).toHaveBeenCalledTimes(1);
+    expect(getStatus.mock.calls[0][0].ticket).toBe('t4');
+    expect(String(getStatus.mock.calls[0][0].deviceFingerprint)).toMatch(/^[0-9a-f]{64}$/);
+    await assertLocalLicenseWritable(req('POST', '/api/v2/sales', 't4'), USER, { nowMs: NOW + 6 * 60_000, getStatus });
+    expect(getStatus).toHaveBeenCalledTimes(2);
+  });
+});
 ```
 
-### 5. 새 파일 src/server/local/licenseUpdates.ts (글자 그대로)
+### 7. src/server/http/defineRoute.ts — 두 곳(나머지 줄은 그대로)
+(7-a) 17번 줄 `import type { ProfilePermission } from '@/lib/v2/profile';` 바로 아래에 한 줄:
 ```ts
-import { createHash, createPublicKey, timingSafeEqual, verify } from 'node:crypto';
-import { LicenseClientError } from './licenseClient';
-
-export type ReleaseChannel = 'stable' | 'beta';
-export interface ReleaseManifest {
-  version: string; channel: ReleaseChannel; sha256: string; downloadUrl: string;
-  releaseNotes: string; publishedAt: string; signature: string;
-}
-export interface UpdateCheckResult { updateAvailable: boolean; currentVersion: string; manifest?: ReleaseManifest }
-
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
-const SHA256_HEX = /^[0-9a-f]{64}$/i;
-const SIGNATURE = /^[A-Za-z0-9_-]{86}$/;
-
-function invalidManifest(): never {
-  throw new LicenseClientError('UPDATE_MANIFEST_INVALID', 502, '업데이트 정보의 서명을 확인할 수 없습니다');
-}
-
-export function manifestSigningPayload(m: { version: string; channel: string; sha256: string; downloadUrl: string }): string {
-  return ['cobil-manifest-v1', m.version, m.channel, m.sha256.toLowerCase(), m.downloadUrl].join('\n');
-}
-
-function compareSemver(a: string, b: string): number {
-  const pa = SEMVER.exec(a) ?? [];
-  const pb = SEMVER.exec(b) ?? [];
-  for (let i = 1; i <= 3; i += 1) {
-    const d = Number(pa[i]) - Number(pb[i]);
-    if (d !== 0) return d;
-  }
-  return 0;
-}
-
-export function verifyReleaseManifest(raw: unknown, expectedChannel: ReleaseChannel): ReleaseManifest {
-  const pem = process.env.LICENSE_RELEASE_PUBLIC_KEY_PEM?.replace(/\\n/g, '\n');
-  if (!pem) throw new LicenseClientError('UPDATE_KEY_MISSING', 503, '업데이트 서명 공개키가 설정되지 않았습니다');
-  const m = (raw ?? {}) as Record<string, unknown>;
-  const { version, sha256, downloadUrl, signature } = m;
-  if (typeof version !== 'string' || !SEMVER.test(version) || m.channel !== expectedChannel) invalidManifest();
-  if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256)) invalidManifest();
-  if (typeof signature !== 'string' || !SIGNATURE.test(signature)) invalidManifest();
-  if (typeof downloadUrl !== 'string' || !downloadUrl.startsWith('https://')) invalidManifest();
-  let ok = false;
-  try {
-    const payload = manifestSigningPayload({ version, channel: expectedChannel, sha256, downloadUrl });
-    ok = verify(null, Buffer.from(payload), createPublicKey(pem), Buffer.from(signature, 'base64url'));
-  } catch {
-    ok = false;
-  }
-  if (!ok) invalidManifest();
-  return {
-    version, channel: expectedChannel, sha256: sha256.toLowerCase(), downloadUrl,
-    releaseNotes: String(m.releaseNotes ?? ''), publishedAt: String(m.publishedAt ?? ''), signature,
-  };
-}
-
-export async function checkForUpdate(params: {
-  currentVersion: string; channel: ReleaseChannel; fetchImpl?: typeof fetch;
-}): Promise<UpdateCheckResult> {
-  const { currentVersion, channel } = params;
-  if (!SEMVER.test(currentVersion)) throw new LicenseClientError('UPDATE_VERSION_INVALID', 500, '현재 프로그램 버전을 확인할 수 없습니다');
-  const serverUrl = process.env.LICENSE_SERVER_URL?.replace(/\/+$/, '');
-  if (!serverUrl) throw new LicenseClientError('LICENSE_SERVER_UNAVAILABLE', 503, '라이선스 서버 주소가 설정되지 않았습니다');
-  let res: Response;
-  try {
-    res = await (params.fetchImpl ?? fetch)(`${serverUrl}/api/v1/updates/manifest?channel=${channel}`, { signal: AbortSignal.timeout(5000) });
-  } catch {
-    throw new LicenseClientError('UPDATE_CHECK_FAILED', 503, '업데이트 서버에 연결할 수 없습니다');
-  }
-  if (res.status === 404) return { updateAvailable: false, currentVersion };
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; data?: unknown } | null;
-  if (!res.ok || !json?.ok) throw new LicenseClientError('UPDATE_CHECK_FAILED', 502, '업데이트 정보를 받을 수 없습니다');
-  const manifest = verifyReleaseManifest(json.data, channel);
-  return { updateAvailable: compareSemver(manifest.version, currentVersion) > 0, currentVersion, manifest };
-}
-
-export async function verifyInstallerSha256(data: AsyncIterable<Uint8Array>, expectedHex: string): Promise<boolean> {
-  if (!SHA256_HEX.test(expectedHex)) return false;
-  const hash = createHash('sha256');
-  for await (const chunk of data) hash.update(chunk);
-  return timingSafeEqual(hash.digest(), Buffer.from(expectedHex, 'hex'));
-}
+import { assertLocalLicenseWritable } from '../local/licenseWriteGuard';
+```
+(7-b) 75번 줄 `      const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);` 바로 아래에 한 줄:
+```ts
+      if (isWrite) await assertLocalLicenseWritable(req, authUser.id);
 ```
 
-### 6. 새 파일 src/server/local/__tests__/licenseSession.test.ts (글자 그대로)
+### 8. src/server/local/licenseClient.ts:195 — transferLicenseSeat 입력(Worker transferSchema 와 같게)
+지금 글자 `export const transferLicenseSeat = (input: { fromUserId: string; toUserId: string; reason: string; operatorId: string; companyHint?: string }, f?: typeof fetch) =>` 를 아래 한 줄로 바꾼다. 다음 줄(196) `  postLicenseServer('/api/v1/license/transfer-seat', input, f);` 은 그대로.
 ```ts
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+export const transferLicenseSeat = (input: { token: string; fromUserId: string; toUserId: string; reason: string }, f?: typeof fetch) =>
+```
+
+### 9. src/app/api/v2/me/license/route.ts — 파일 전체를 아래로 바꾼다(글자 그대로)
+바뀌는 곳: licenseSession import, readCookieValue(:30-37) 삭제(대체: readLicenseTicket, 쓰던 곳은 GET :79 하나), readCompanyLegalName 추가, GET(:77-82)의 티켓·서버 지문, ACTIVATE(:100-101)의 회사 이름·서버 지문, TRANSFER(:105-111)의 운영자 티켓. assertOwnerOrAdmin·rethrowLicenseError·스키마는 글자 그대로.
+```ts
+import type { PoolClient } from 'pg';
+import { z } from 'zod';
+import { defineRoute } from '@/server/http/defineRoute';
+import { HttpError } from '@/server/http/errors';
 import {
-  LICENSE_TICKET_COOKIE,
-  clearLicenseTicket,
-  computeDeviceFingerprint,
-  issueLicenseTicketCookie,
-  licenseConsentsSchema,
-  readLicenseTicket,
-} from '../licenseSession';
+  activateLicenseCode,
+  getLicenseStatus,
+  LicenseClientError,
+  transferLicenseSeat,
+} from '@/server/local/licenseClient';
+import { computeDeviceFingerprint, readLicenseTicket } from '@/server/local/licenseSession';
 
-describe('C-LIC1 license session helpers', () => {
-  const savedEnv = { ...process.env };
-  beforeEach(() => { process.env = { ...savedEnv, LICENSE_SERVER_URL: 'http://license.invalid', COBIL_LOCAL_MODE: 'true' }; });
-  afterEach(() => { process.env = savedEnv; });
+export const runtime = 'nodejs';
 
-  it('issues a strict HttpOnly 48h ticket cookie from the license login', async () => {
-    let url = '';
-    let sent: unknown = null;
-    const okFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      url = String(input);
-      sent = JSON.parse(String(init?.body));
-      return new Response(JSON.stringify({ ok: true, data: { ticket: 'aaa.bbb.ccc' } }), { status: 200 });
-    };
-    const req = new Request('http://192.168.0.10:3000/api/v2/local-auth');
-    const cookie = await issueLicenseTicketCookie(req, 'user-1', [{ type: 'TERMS', version: '2026-10-04' }], okFetch);
-    expect(url).toBe('http://license.invalid/api/v1/auth/login');
-    expect(sent).toEqual({ userId: 'user-1', deviceFingerprint: computeDeviceFingerprint(), consents: [{ type: 'TERMS', version: '2026-10-04' }] });
-    expect(cookie).toBe(`${LICENSE_TICKET_COOKIE}=aaa.bbb.ccc; Path=/; HttpOnly; SameSite=Strict; Max-Age=172800`);
-    const secureCookie = await issueLicenseTicketCookie(new Request('https://cobil.local/api/v2/local-auth'), 'user-1', undefined, okFetch);
-    expect(secureCookie).toBe(`${LICENSE_TICKET_COOKIE}=aaa.bbb.ccc; Path=/; HttpOnly; SameSite=Strict; Max-Age=172800; Secure`);
-  });
+// companyHint·deviceFingerprint 는 옛 화면 호환으로 받기만 한다 — 회사 이름·기기 지문은 서버가 정한다(위조 방지).
+const postLicenseSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('ACTIVATE'),
+    code: z.string().min(4).max(64),
+    deviceFingerprint: z.string().min(1).max(256).optional(),
+    companyHint: z.string().min(1).max(128).optional(),
+  }),
+  z.object({
+    action: z.literal('TRANSFER_SEAT'),
+    fromUserId: z.string().min(1).max(128),
+    toUserId: z.string().min(1).max(128),
+    reason: z.string().min(1).max(500),
+    companyHint: z.string().min(1).max(128).optional(),
+  }),
+]);
 
-  it('returns null instead of a cookie when the license server refuses or is down', async () => {
-    const req = new Request('https://cobil.local/api/v2/local-auth');
-    const refused = async () => new Response(JSON.stringify({ ok: false, error: { code: 'LICENSE_EXPIRED' } }), { status: 403 });
-    const down = async () => { throw new Error('ECONNREFUSED'); };
-    expect(await issueLicenseTicketCookie(req, 'user-1', undefined, refused)).toBeNull();
-    expect(await issueLicenseTicketCookie(req, 'user-1', undefined, down)).toBeNull();
-  });
-
-  it('reads the ticket from header or cookie and clears it with Max-Age=0', () => {
-    expect(readLicenseTicket(new Request('http://x/', { headers: { 'x-license-ticket': 'h.t.k' } }))).toBe('h.t.k');
-    expect(readLicenseTicket(new Request('http://x/', { headers: { cookie: `a=1; ${LICENSE_TICKET_COOKIE}=c.k.t` } }))).toBe('c.k.t');
-    expect(readLicenseTicket(new Request('http://x/'))).toBeUndefined();
-    const res = clearLicenseTicket(new Response(null), new Request('https://cobil.local/'));
-    expect(res.headers.get('set-cookie')).toBe(`${LICENSE_TICKET_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure`);
-  });
-
-  it('fingerprints this PC as a stable sha256 hex and validates consents', () => {
-    expect(computeDeviceFingerprint()).toMatch(/^[0-9a-f]{64}$/);
-    expect(computeDeviceFingerprint()).toBe(computeDeviceFingerprint());
-    expect(licenseConsentsSchema.safeParse([{ type: 'TERMS', version: '2026-10-04' }]).success).toBe(true);
-    expect(licenseConsentsSchema.safeParse([{ type: 'terms', version: '1' }]).success).toBe(false);
-    expect(licenseConsentsSchema.safeParse([{ type: 'TERMS', version: '1', extra: 1 }]).success).toBe(false);
-  });
-});
-```
-
-### 7. 새 파일 src/server/local/__tests__/licenseUpdates.test.ts (글자 그대로)
-```ts
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { Readable } from 'node:stream';
-import { checkForUpdate, manifestSigningPayload, verifyInstallerSha256, verifyReleaseManifest } from '../licenseUpdates';
-
-const keys = generateKeyPairSync('ed25519', {
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-});
-const SHA = 'a'.repeat(64);
-
-function signed(over: Record<string, string> = {}) {
-  const m = {
-    version: '1.2.0', channel: 'stable', sha256: SHA, downloadUrl: 'https://dl.cobil.kr/cobilone-1.2.0.exe',
-    releaseNotes: '', publishedAt: '2026-11-26T00:00:00.000Z', ...over,
-  };
-  return { ...m, signature: sign(null, Buffer.from(manifestSigningPayload(m)), keys.privateKey).toString('base64url') };
+// 온보딩도 같은 값(company_name = legal_name)을 Worker 에 넘긴다 — 좌석 이관 권한이 이 값을 대조한다.
+async function readCompanyLegalName(client: PoolClient, companyId: string): Promise<string> {
+  const res = await client.query<{ legal_name: string | null }>('SELECT legal_name FROM app.company WHERE id = $1', [companyId]);
+  const name = res.rows[0]?.legal_name?.trim();
+  if (!name) throw new HttpError(404, 'COMPANY_NOT_FOUND', '회사 정보를 찾을 수 없습니다');
+  return name;
 }
 
-const manifestFetch = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
+async function assertOwnerOrAdmin(
+  client: PoolClient,
+  companyId: string,
+  memberId: string,
+): Promise<void> {
+  const res = await client.query<{ is_admin: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM app.permission_grant p
+       LEFT JOIN app.role_grade g ON g.id = p.role_grade_id AND g.company_id = p.company_id AND g.cancelled_at IS NULL
+       WHERE p.company_id = $1 AND p.member_id = $2
+         AND p.cancelled_at IS NULL AND p.valid_from <= clock_timestamp()
+         AND (p.valid_to IS NULL OR p.valid_to > clock_timestamp())
+         AND (
+           (p.scope_type = 'COMPANY' AND p.action = '*' AND p.resource_type = '*')
+           OR (p.action = 'manage' AND p.resource_type IN ('seat_assignment', 'company', 'settings', '*'))
+           OR g.rank_no >= 80
+         )
+     ) AS is_admin`,
+    [companyId, memberId],
+  );
+  if (!res.rows[0]?.is_admin) {
+    throw new HttpError(403, 'FORBIDDEN', '좌석 이관은 관리자 또는 대표자만 실행할 수 있습니다');
+  }
+}
 
-describe('C-LIC1 signed update manifest', () => {
-  const savedEnv = { ...process.env };
-  beforeEach(() => {
-    process.env = { ...savedEnv, LICENSE_RELEASE_PUBLIC_KEY_PEM: keys.publicKey, LICENSE_SERVER_URL: 'http://license.invalid' };
+function rethrowLicenseError(err: unknown): never {
+  if (err instanceof HttpError) throw err;
+  if (err instanceof LicenseClientError) {
+    throw new HttpError(err.statusCode, err.code, err.publicMessage);
+  }
+  throw new HttpError(502, 'LICENSE_ERROR', '라이선스 처리 중 오류가 발생했습니다');
+}
+
+export const GET = defineRoute({
+  method: 'GET',
+  readOnly: true,
+  successStatus: 200,
+  handler: async (ctx) => {
+    try {
+      return await getLicenseStatus({ ticket: readLicenseTicket(ctx.req), deviceFingerprint: computeDeviceFingerprint() });
+    } catch (err) {
+      rethrowLicenseError(err);
+    }
+  },
+});
+
+export const POST = defineRoute({
+  method: 'POST',
+  schema: postLicenseSchema,
+  successStatus: 200,
+  handler: async (ctx) => {
+    const input = ctx.input;
+    try {
+      if (input.action === 'ACTIVATE') {
+        return await activateLicenseCode({
+          user_id: ctx.authUser.id,
+          code: input.code,
+          companyHint: await readCompanyLegalName(ctx.client, ctx.companyId),
+          deviceFingerprint: computeDeviceFingerprint(),
+        });
+      }
+      await assertOwnerOrAdmin(ctx.client, ctx.companyId, ctx.memberId);
+      const token = readLicenseTicket(ctx.req);
+      if (!token) throw new HttpError(403, 'LICENSE_TICKET_REQUIRED', '라이선스 로그인이 필요합니다. 다시 로그인해 주세요');
+      return await transferLicenseSeat({ token, fromUserId: input.fromUserId, toUserId: input.toUserId, reason: input.reason });
+    } catch (err) {
+      rethrowLicenseError(err);
+    }
+  },
+});
+```
+
+### 10. src/lib/v2/localAuthClient.ts — 파일 끝에 덧붙인다
+기준 줄: getLocalAuthClient 함수의 마지막 두 줄 `  return cachedLocalClient;` 와 그 아래 `}`(파일의 마지막 줄). 그 `}` 다음에 빈 줄 하나와 아래 코드를 붙인다(위 줄들은 그대로).
+```ts
+/** 온보딩 뒤 라이선스 티켓 쿠키를 받는다. 가입은 이미 끝났으므로 실패해도 false 만 돌려준다. */
+export async function requestLocalLicenseLogin(consents: Array<{ type: string; version: string }>): Promise<boolean> {
+  const token = readStoredSession()?.access_token;
+  if (!token) return false;
+  try {
+    const { ok, json } = await callLocalAuth({ action: 'license_login', consents }, token);
+    return ok && json.licensed === true;
+  } catch {
+    return false;
+  }
+}
+```
+
+### 11. 새 파일 src/lib/v2/__tests__/localLicenseLogin.test.ts (글자 그대로)
+```ts
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requestLocalLicenseLogin } from '@/lib/v2/localAuthClient';
+
+describe('C-LIC2 local license login after onboarding', () => {
+  beforeEach(() => { sessionStorage.clear(); });
+  afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
+
+  it('posts license_login with the stored bearer token and consents', async () => {
+    sessionStorage.setItem('cobil:local_session', JSON.stringify({
+      access_token: 'local-token', user: { id: 'u1' }, expires_at: Math.floor(Date.now() / 1000) + 600,
+    }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true, licensed: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    const consents = [{ type: 'TERMS', version: '2026-10-04' }];
+    await expect(requestLocalLicenseLogin(consents)).resolves.toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v2/local-auth');
+    expect(new Headers(init?.headers).get('authorization')).toBe('Bearer local-token');
+    expect(JSON.parse(String(init?.body))).toEqual({ action: 'license_login', consents });
   });
-  afterEach(() => { process.env = savedEnv; });
 
-  it('accepts a manifest signed with the release key and rejects tampering', () => {
-    expect(manifestSigningPayload({ version: '1.2.0', channel: 'stable', sha256: 'AB'.repeat(32), downloadUrl: 'https://x/a.exe' }))
-      .toBe(`cobil-manifest-v1\n1.2.0\nstable\n${'ab'.repeat(32)}\nhttps://x/a.exe`);
-    expect(verifyReleaseManifest(signed(), 'stable').version).toBe('1.2.0');
-    const bad = { code: 'UPDATE_MANIFEST_INVALID' };
-    expect(() => verifyReleaseManifest({ ...signed(), version: '9.9.9' }, 'stable')).toThrow(expect.objectContaining(bad));
-    expect(() => verifyReleaseManifest(signed(), 'beta')).toThrow(expect.objectContaining(bad));
-    expect(() => verifyReleaseManifest({ ...signed(), signature: null }, 'stable')).toThrow(expect.objectContaining(bad));
-    expect(() => verifyReleaseManifest(signed({ downloadUrl: 'http://dl.cobil.kr/a.exe' }), 'stable')).toThrow(expect.objectContaining(bad));
-    expect(() => verifyReleaseManifest(signed({ sha256: 'zz' }), 'stable')).toThrow(expect.objectContaining(bad));
-    delete process.env.LICENSE_RELEASE_PUBLIC_KEY_PEM;
-    expect(() => verifyReleaseManifest(signed(), 'stable')).toThrow(expect.objectContaining({ code: 'UPDATE_KEY_MISSING', statusCode: 503 }));
-  });
-
-  it('reports an update only for a newer signed version', async () => {
-    let asked = '';
-    const fetchImpl = async (input: RequestInfo | URL) => {
-      asked = String(input);
-      return new Response(JSON.stringify({ ok: true, data: signed() }), { status: 200 });
-    };
-    const newer = await checkForUpdate({ currentVersion: '1.1.9', channel: 'stable', fetchImpl });
-    expect(asked).toBe('http://license.invalid/api/v1/updates/manifest?channel=stable');
-    expect(newer.updateAvailable).toBe(true);
-    expect(newer.manifest?.version).toBe('1.2.0');
-    expect((await checkForUpdate({ currentVersion: '1.2.0', channel: 'stable', fetchImpl })).updateAvailable).toBe(false);
-    expect((await checkForUpdate({ currentVersion: '1.10.0', channel: 'stable', fetchImpl })).updateAvailable).toBe(false);
-    const none = await checkForUpdate({ currentVersion: '1.0.0', channel: 'stable', fetchImpl: manifestFetch(404, { ok: false }) });
-    expect(none.updateAvailable).toBe(false);
-    await expect(checkForUpdate({ currentVersion: '1.0.0', channel: 'stable', fetchImpl: manifestFetch(500, { ok: false }) }))
-      .rejects.toMatchObject({ code: 'UPDATE_CHECK_FAILED' });
-  });
-
-  it('checks the installer sha256 before install', async () => {
-    const bytes = Buffer.from('cobilone-installer-bytes');
-    const hex = createHash('sha256').update(bytes).digest('hex');
-    expect(await verifyInstallerSha256(Readable.from([bytes]), hex)).toBe(true);
-    expect(await verifyInstallerSha256(Readable.from([bytes]), SHA)).toBe(false);
-    expect(await verifyInstallerSha256(Readable.from([bytes]), 'not-hex')).toBe(false);
+  it('returns false without a session or when the server is unreachable, and never throws', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit): Promise<Response> => { throw new Error('offline'); });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(requestLocalLicenseLogin([])).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    sessionStorage.setItem('cobil:local_session', JSON.stringify({ access_token: 'local-token', user: { id: 'u1' } }));
+    await expect(requestLocalLicenseLogin([])).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 ```
 
-### 8. verify 를 포그라운드로 한 번 돌려 exit 0 확인 후 보고서·커밋
-- verify(프론트매터 그대로)를 포그라운드로 돌린다. 실패하면 이 계약의 코드 조각과 글자가 다른 곳을 고친다(시험은 바꾸지 않는다).
-- 레인 최상위에 보고서 파일 REPORT_C-LIC1.md 를 쓴다: 바꾼 파일 목록, verify 마지막 20줄, 각 파일 `wc -l` 줄 수(모두 199 이하).
-- git add src/server/local/licenseClient.ts src/server/local/licenseSession.ts src/server/local/licenseUpdates.ts src/server/auth/browserSessionCookie.ts src/server/local/__tests__/licenseClientContract.test.ts src/server/local/__tests__/licenseSession.test.ts src/server/local/__tests__/licenseUpdates.test.ts REPORT_C-LIC1.md
+### 12. src/app/[lang]/register/hooks/useRegisterMasterForm.ts — 두 곳(나머지 줄은 그대로)
+(12-a) 14번 줄 `import { getRouteLocale } from '@/utils/locale';` 바로 아래에 두 줄:
+```ts
+import { requestLocalLicenseLogin } from '@/lib/v2/localAuthClient';
+import { DPA_VERSION, PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal/policyVersions';
+```
+(12-b) 95번 줄 `        try { sessionStorage.removeItem('w4:onboarding'); } catch {}` 바로 위에 한 줄(localMode 분기 안, onboarding/company 요청 다음):
+```ts
+        await requestLocalLicenseLogin([{ type: 'TERMS', version: TERMS_VERSION }, { type: 'PRIVACY', version: PRIVACY_VERSION }, { type: 'DPA', version: DPA_VERSION }]);
+```
 
-git commit -m "C-LIC1: license client 4xx contract, ticket cookie helpers, signed update manifest"
+### 13. verify 를 포그라운드로 한 번 돌려 exit 0 확인 후 보고서·커밋
+- verify(프론트매터 그대로)를 포그라운드로 돌린다. 실패하면 이 계약의 코드 조각과 글자가 다른 곳을 고친다(시험은 바꾸지 않는다).
+- 레인 최상위에 보고서 파일 REPORT_C-LIC2.md 를 쓴다: 바꾼 파일 목록, verify 마지막 20줄, 각 파일 `wc -l` 줄 수(모두 198 이하).
+- git add src/server/local/licenseWriteGuard.ts src/server/local/licenseClient.ts src/server/http/defineRoute.ts src/server/auth/browserSessionCookie.ts src/app/api/v2/local-auth/route.ts src/app/api/v2/me/license/route.ts src/components/local/LicenseStatusBanner.tsx src/lib/v2/localAuthClient.ts "src/app/[lang]/register/hooks/useRegisterMasterForm.ts" src/app/api/v2/local-auth/__tests__/localAuthLicense.test.ts src/components/local/__tests__/LicenseStatusBanner.license.ui.test.tsx src/server/local/__tests__/licenseWriteGuard.test.ts src/lib/v2/__tests__/localLicenseLogin.test.ts REPORT_C-LIC2.md
+
+git commit -m "C-LIC2: license ticket on login, local write guard, banner contract, seat transfer by operator ticket"
 
 ## 허용
-- 위 코드 조각을 글자 그대로 넣는 것, 2번의 줄 바꾸기, 3번·2-f 의 `export ` 붙이기.
-- 커밋 메시지 줄: git commit -m "C-LIC1: license client 4xx contract, ticket cookie helpers, signed update manifest"
+- 위 코드 조각을 글자 그대로 넣는 것, 3번·9번의 파일 전체 바꾸기, 2·4·7·8·10·12번의 줄 바꾸기·넣기.
+- 9번에서 readCookieValue 함수(src/app/api/v2/me/license/route.ts:30-37)를 지우는 것 — 쓰는 곳이 GET 하나뿐이고 readLicenseTicket 이 대신한다.
+- 커밋 메시지 줄: git commit -m "C-LIC2: license ticket on login, local write guard, banner contract, seat transfer by operator ticket"
 
 ## 금지
-- owns 밖 수정 금지: src/app/api/v2/local-auth/route.ts, src/app/api/v2/me/license/route.ts, src/app/api/v2/me/route.ts, src/app/api/v2/me/session/route.ts, src/server/auth/verifyAccessToken.ts, src/server/http/defineRoute.ts, src/locales/*.json, src/server/outbound/**, src/proxy.ts, package.json.
-- src/server/local/__tests__/localRuntime.test.ts 는 손대지 않는다 — 시험 이름 5개·단언 그대로 통과해야 한다(삭제·완화·skip 금지).
-- src/server/local/licenseClient.ts:141 SESSION_KICKED_BY_NEW_DEVICE 분기·src/server/local/licenseClient.ts:147 401 분기·src/server/local/licenseClient.ts:152 오프라인 티켓 경로 삭제 금지. transferLicenseSeat·activateLicenseCode·startLicenseTrial 시그니처 변경 금지(C-LIC2 몫).
-- 새 시험 3개 파일의 시험 이름·단언 삭제·완화·skip 금지, 시험 감지 분기(`process.env.VITEST`·스택 검사) 금지.
-- 공개키·티켓 값을 코드에 하드코딩 금지(시험의 런타임 생성 키만 허용). console.log 로 티켓·키 출력 금지.
-- 한글은 파일 편집 도구로 쓴다(셸 echo 금지), BOM 없이. 각 파일 199줄 이하.
+- owns 밖 수정 금지: src/server/local/licenseSession.ts, src/server/local/licenseUpdates.ts, src/server/auth/verifyAccessToken.ts, src/app/api/v2/me/session/route.ts, src/server/onboarding/**, src/locales/*.json, src/server/outbound/**, src/proxy.ts, package.json, vitest.config.mts, vitest.ui.config.mts.
+- 쓰는 쪽 파일은 그대로 둔다(내보내는 이름·모양이 바뀌지 않으므로 고칠 것 없음): src/app/[lang]/register/components/RegisterContent.tsx(useRegisterMasterForm 사용), src/components/layout/AppRootShell.tsx(LicenseStatusBanner 사용), src/lib/v2/supabase.ts(getLocalAuthClient 사용) — 수정 금지.
+- 기존 시험 파일은 손대지 않는다: src/components/local/__tests__/LicenseStatusBanner.ui.test.tsx(시험 이름·단언 그대로), src/components/auth/__tests__/w4_onboarding.ui.test.tsx, src/server/local/__tests__/localRuntime.test.ts, src/server/local/__tests__/licenseClientContract.test.ts, src/server/local/__tests__/licenseSession.test.ts — 삭제·완화·skip 금지.
+- 배너의 옛 필드 src/components/local/LicenseStatusBanner.tsx:16 `remainingDays?: number;`·src/components/local/LicenseStatusBanner.tsx:18 `expiresAt?: string | number | null;` 삭제 금지(4번은 새 이름을 앞에 더할 뿐).
+- src/server/http/defineRoute.ts:71 `requireAal2` 줄·src/server/http/defineRoute.ts:77 Idempotency-Key 검사 삭제·이동 금지. 쓰기 차단을 항상 통과시키거나(빈 함수) 시험일 때만 건너뛰는 분기(`process.env.VITEST`·스택 검사) 금지.
+- 새 시험 4개 파일의 시험 이름·단언 삭제·완화·skip 금지.
+- 티켓·비밀값을 코드에 하드코딩 금지, console.log 로 티켓·토큰 출력 금지.
+- 한글은 파일 편집 도구로 쓴다(셸 echo 금지), BOM 없이. 각 파일 198줄 이하.
 - 하네스·시험은 포그라운드로만, push 금지.
