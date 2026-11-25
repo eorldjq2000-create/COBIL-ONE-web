@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   listPageRoutes, listMenuHrefs, buildCrawlTargets, isAllowedHost,
-  isBlockedStatus, findSaasPhrases, summarize, renderReport,
+  isBlockedStatus, findSaasPhrases, summarize, renderReport, navFailureReason,
 } from './crawlLib.mjs';
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -16,20 +16,26 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
     targets: [], menuHrefs: [], sidebar: [], screens: [],
     blockedResponses: [], errorToasts: [], saasHits: [],
     externalRequests: [], serverEgress: [], pageErrors: [],
-    licenseCalls: [], seed: null,
+    licenseCalls: [], navFailures: [], seed: null,
   };
   let current = '(login)';
+  const pending: Promise<void>[] = [];
+  const settle = async () => { await Promise.allSettled(pending.splice(0)); };
 
-  page.on('response', async (res) => {
+  page.on('response', (res) => {
     const status = res.status();
     const url = res.url();
     if (!isBlockedStatus(status, url)) return;
-    let code = null;
-    try {
-      const json = await res.json();
-      code = json?.error?.code ?? json?.code ?? null;
-    } catch { /* ignore */ }
-    result.blockedResponses.push({ screen: current, method: res.request().method(), path: new URL(url).pathname, status, code });
+    const screen = current;
+    const method = res.request().method();
+    pending.push((async () => {
+      let code = null;
+      try {
+        const json = await res.json();
+        code = json?.error?.code ?? json?.code ?? null;
+      } catch { /* ignore */ }
+      result.blockedResponses.push({ screen, method, path: new URL(url).pathname, status, code });
+    })());
   });
 
   page.on('request', (req) => {
@@ -43,6 +49,20 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
 
   page.on('pageerror', (err) => {
     result.pageErrors.push({ screen: current, message: String(err.message || err).slice(0, 300) });
+  });
+
+  await page.addInitScript(() => {
+    const w = window as unknown as { __crawlErrToasts: string[] };
+    w.__crawlErrToasts = [];
+    const seen = new WeakSet<Element>();
+    const scan = () => {
+      document.querySelectorAll('[data-sonner-toast][data-type="error"]').forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        w.__crawlErrToasts.push((el.textContent || '').trim().slice(0, 200));
+      });
+    };
+    new MutationObserver(scan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-type'] });
   });
 
   await page.goto('/ko/login');
@@ -64,16 +84,19 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
   for (const target of result.targets) {
     current = target;
     await test.step(target, async () => {
-      const beforeBlocked = result.blockedResponses.length;
+      let gotoFailed = false;
       let resp = null;
       try {
         resp = await page.goto('/ko' + target, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      } catch { /* continue with null resp */ }
+      } catch { gotoFailed = true; }
       await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(1500);
 
-      const toasts = await page.locator('[data-sonner-toast][data-type="error"]').allInnerTexts().catch(() => []);
-      for (const t of toasts) result.errorToasts.push({ screen: target, text: t.trim().slice(0, 200) });
+      const toasts: string[] = await page.evaluate(() => {
+        const w = window as unknown as { __crawlErrToasts?: string[] };
+        return (w.__crawlErrToasts ?? []).splice(0);
+      }).catch(() => []);
+      for (const t of toasts) result.errorToasts.push({ screen: target, text: t });
 
       const bodyText = await page.locator('body').innerText().catch(() => '');
       const phrases = findSaasPhrases(bodyText);
@@ -95,18 +118,22 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
       }
 
       const mainText = await page.locator('main').first().innerText().catch(() => '');
+      await settle();
       const curUrl = new URL(page.url());
+      const reason = navFailureReason({ gotoFailed, status: resp?.status() ?? null, finalPath: curUrl.pathname });
+      if (reason) result.navFailures.push({ target, finalPath: curUrl.pathname + curUrl.search, reason });
       result.screens.push({
         target,
         finalPath: curUrl.pathname + curUrl.search,
         status: resp?.status() ?? null,
         mainTextLength: mainText.trim().length,
         errorToastCount: toasts.length,
-        blockedCount: result.blockedResponses.length - beforeBlocked,
+        blockedCount: result.blockedResponses.filter((r) => r.screen === target).length,
       });
     });
   }
 
+  await settle();
   const readJsonl = (p) => (p && fs.existsSync(p) ? fs.readFileSync(p, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   const egressMap = new Map();
   for (const e of readJsonl(process.env.CRAWL_EGRESS_LOG)) {
@@ -127,6 +154,7 @@ test('로컬판 전 화면 크롤', async ({ page }) => {
   fs.writeFileSync(path.join(outDir, 'crawl-report.md'), renderReport(result));
 
   if (process.env.CRAWL_ASSERT === '1') {
+    expect(result.navFailures).toEqual([]);
     expect(summarize(result)).toEqual({ blockedResponses: 0, errorToasts: 0, saasHits: 0, externalRequests: 0, serverEgress: 0, pageErrors: 0 });
   }
 });

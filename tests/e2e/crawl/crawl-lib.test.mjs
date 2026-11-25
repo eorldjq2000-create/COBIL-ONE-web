@@ -9,6 +9,7 @@ import {
   listPageRoutes, isExcludedRoute, listMenuHrefs, buildCrawlTargets, isAllowedHost,
   isBlockedStatus, findSaasPhrases, summarize, renderReport, startFakeLicenseServer,
 } from './crawlLib.mjs';
+import * as crawlLib from './crawlLib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'crawl-lib-'));
@@ -127,4 +128,24 @@ test('egressLog: 외부 호출은 호스트·경로만 남기고 루프백·쿼�
 test('playwright.config.ts 가 크롤 폴더를 일반 e2e 에서 뺀다', () => {
   const text = fs.readFileSync(path.join(here, '..', '..', '..', 'playwright.config.ts'), 'utf8');
   assert.ok(text.includes("testIgnore: ['**/known-defects/**', '**/crawl/**'],"));
+});
+
+test('navFailureReason: 이동 실패·응답 없음·4xx/5xx·로그인 복귀만 사유를 낸다', () => {
+  assert.equal(typeof crawlLib.navFailureReason, 'function', 'navFailureReason 없음');
+  const r = crawlLib.navFailureReason;
+  assert.equal(r({ gotoFailed: true, status: 200, finalPath: '/ko/finance' }), 'goto 실패');
+  assert.equal(r({ gotoFailed: false, status: null, finalPath: '/ko/finance' }), '응답 없음');
+  assert.equal(r({ gotoFailed: false, status: 404, finalPath: '/ko/x' }), '응답 404');
+  assert.equal(r({ gotoFailed: false, status: 500, finalPath: '/ko/x' }), '응답 500');
+  assert.equal(r({ gotoFailed: false, status: 200, finalPath: '/ko/login' }), '로그인으로 돌아감');
+  assert.equal(r({ gotoFailed: false, status: 200, finalPath: '/ko/loginx' }), null);
+  assert.equal(r({ gotoFailed: false, status: 304, finalPath: '/ko/finance' }), null);
+});
+
+test('renderReport: 이동 실패 절과 요약 행', () => {
+  assert.ok(renderReport(sample()).includes('## 이동 실패\n\n- 없음'), '이동 실패 절 없음');
+  const md = renderReport({ ...sample(), navFailures: [{ target: '/x', finalPath: '/ko/login', reason: '로그인으로 돌아감' }] });
+  assert.ok(md.includes('| 이동 실패 | 1 |'), '이동 실패 요약 행 없음');
+  assert.ok(md.includes('## 이동 실패\n\n| 대상 | 최종 경로 | 이유 |'), '이동 실패 표 머리 없음');
+  assert.ok(md.includes('| /x | /ko/login | 로그인으로 돌아감 |'), '이동 실패 행 없음');
 });

@@ -73,12 +73,16 @@ try {
     NODE_OPTIONS: `--import ${pathToFileURL(path.resolve('tests/e2e/crawl/egressLog.mjs')).href}`,
   });
 
+  const baseUrl = `http://127.0.0.1:${APP_PORT}`;
+  const portBusy = await fetch(`${baseUrl}/`).then(() => true, () => false);
+  if (portBusy) throw new Error(`포트 ${APP_PORT} 를 이미 다른 프로세스가 쓴다`);
+
   const logFd = fs.openSync(path.join(OUT, 'server.log'), 'a');
   serverProc = spawn(process.execPath, ['.next/standalone/server.js'], { env, stdio: ['ignore', logFd, logFd] });
   fs.closeSync(logFd);
 
-  const baseUrl = `http://127.0.0.1:${APP_PORT}`;
   for (let i = 0; i < 180; i++) {
+    if (serverProc.exitCode !== null) throw new Error(`서버가 기동 중 종료됨(${serverProc.exitCode})`);
     try {
       const r = await fetch(`${baseUrl}/ko/login`);
       if (r.status < 500) break;
@@ -109,17 +113,20 @@ try {
   const seedJsonPath = path.join(OUT, 'seed.json');
   fs.writeFileSync(seedJsonPath, JSON.stringify(seed, null, 2));
 
-  const pw = spawnSync(npx, ['playwright', 'test', '--config', 'playwright.crawl.config.ts'], {
-    stdio: 'inherit',
-    env: {
-      ...process.env, E2E_BASE_URL: baseUrl, CRAWL_EMAIL: email, CRAWL_PASSWORD: password,
-      CRAWL_OUT_DIR: OUT, CRAWL_SEED_JSON: seedJsonPath,
-      CRAWL_EGRESS_LOG: path.join(OUT, 'server-egress.jsonl'),
-      CRAWL_LICENSE_LOG: path.join(OUT, 'license-calls.jsonl'),
-      LICENSE_SERVER_URL: fakeSrv.url,
-    },
+  exitCode = await new Promise((resolve) => {
+    const child = spawn(npx, ['playwright', 'test', '--config', 'playwright.crawl.config.ts'], {
+      stdio: 'inherit',
+      env: {
+        ...process.env, E2E_BASE_URL: baseUrl, CRAWL_EMAIL: email, CRAWL_PASSWORD: password,
+        CRAWL_OUT_DIR: OUT, CRAWL_SEED_JSON: seedJsonPath,
+        CRAWL_EGRESS_LOG: path.join(OUT, 'server-egress.jsonl'),
+        CRAWL_LICENSE_LOG: path.join(OUT, 'license-calls.jsonl'),
+        LICENSE_SERVER_URL: fakeSrv.url,
+      },
+    });
+    child.on('exit', (code) => resolve(code ?? 1));
+    child.on('error', () => resolve(1));
   });
-  exitCode = pw.status ?? 1;
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   const srvLog = path.join(OUT, 'server.log');

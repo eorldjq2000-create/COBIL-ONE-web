@@ -75,6 +75,14 @@ export function findSaasPhrases(text) {
   return SAAS_PHRASES.filter((p) => text.includes(p));
 }
 
+export function navFailureReason({ gotoFailed, status, finalPath }) {
+  if (gotoFailed) return 'goto 실패';
+  if (status === null || status === undefined) return '응답 없음';
+  if (status >= 400) return `응답 ${status}`;
+  if (/(^|\/)login(\/|$)/.test(finalPath)) return '로그인으로 돌아감';
+  return null;
+}
+
 export function summarize(result) {
   return {
     blockedResponses: result.blockedResponses.length,
@@ -109,6 +117,7 @@ export function renderReport(result) {
       ['외부 요청(브라우저)', s.externalRequests],
       ['외부 요청(서버)', s.serverEgress],
       ['페이지 오류', s.pageErrors],
+      ['이동 실패', (result.navFailures ?? []).length],
     ])),
     sec('차단 응답', table(['화면', '메서드', '경로', '상태', '코드'], result.blockedResponses.map((r) => [r.screen, r.method, r.path, r.status, r.code ?? '-']))),
     sec('빨간 토스트', table(['화면', '문구'], result.errorToasts.map((r) => [r.screen, r.text]))),
@@ -116,6 +125,7 @@ export function renderReport(result) {
     sec('외부 요청(브라우저)', table(['화면', '호스트', '경로', '종류'], result.externalRequests.map((r) => [r.screen, r.host, r.path, r.type]))),
     sec('외부 요청(서버)', table(['호스트', '경로', '횟수'], result.serverEgress.map((r) => [r.host, r.path, r.count]))),
     sec('페이지 오류', table(['화면', '메시지'], result.pageErrors.map((r) => [r.screen, r.message]))),
+    sec('이동 실패', table(['대상', '최종 경로', '이유'], (result.navFailures ?? []).map((r) => [r.target, r.finalPath, r.reason]))),
     sec('화면별', table(['대상', '최종 경로', '응답', '본문 글자 수', '빈 화면 후보', '차단 응답 수'], result.screens.map((r) => [r.target, r.finalPath, r.status ?? '-', r.mainTextLength, r.mainTextLength < 20 ? '예' : '아니오', r.blockedCount]))),
     sec('사이드바 항목', table(['경로', '이름'], result.sidebar.map((r) => [r.href, r.text]))),
     sec('사이드바에 안 보인 메뉴', missing.length ? missing.map((h) => `- ${h}`).join('\n') : '- 없음'),
