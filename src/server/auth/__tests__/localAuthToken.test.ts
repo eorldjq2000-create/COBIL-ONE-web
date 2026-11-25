@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
+import { it, expect } from 'vitest';
 import {
   hashLocalPassword,
   verifyLocalPassword,
@@ -7,15 +6,15 @@ import {
 } from '../localAuthToken';
 import { verifyAccessToken } from '../verifyAccessToken';
 
-test('hashLocalPassword and verifyLocalPassword validate matching and reject wrong passwords', () => {
+it('hashLocalPassword and verifyLocalPassword validate matching and reject wrong passwords', () => {
   const hash = hashLocalPassword('CorrectHorse99!');
-  assert.ok(hash.startsWith('scrypt$'));
-  assert.equal(verifyLocalPassword('CorrectHorse99!', hash), true);
-  assert.equal(verifyLocalPassword('WrongPassword!', hash), false);
-  assert.equal(verifyLocalPassword('CorrectHorse99!', 'invalid-format'), false);
+  expect(hash.startsWith('scrypt$')).toBe(true);
+  expect(verifyLocalPassword('CorrectHorse99!', hash)).toBe(true);
+  expect(verifyLocalPassword('WrongPassword!', hash)).toBe(false);
+  expect(verifyLocalPassword('CorrectHorse99!', 'invalid-format')).toBe(false);
 });
 
-test('verifyAccessToken accepts HS256 local JWT only when COBIL_LOCAL_MODE=true', async () => {
+it('verifyAccessToken accepts HS256 local JWT only when COBIL_LOCAL_MODE=true', async () => {
   const prevLocal = process.env.COBIL_LOCAL_MODE;
   const prevSecret = process.env.LOCAL_SESSION_SECRET;
   const prevSupa = process.env.SUPABASE_JWT_ISSUER;
@@ -29,12 +28,12 @@ test('verifyAccessToken accepts HS256 local JWT only when COBIL_LOCAL_MODE=true'
       email: 'owner@cobil.local',
     });
     const verified = await verifyAccessToken(signed.token);
-    assert.equal(verified.id, '0195a000-0000-7000-8000-000000000001');
-    assert.equal(verified.email, 'owner@cobil.local');
-    assert.equal(verified.payload.aal, 'aal2');
+    expect(verified.id).toBe('0195a000-0000-7000-8000-000000000001');
+    expect(verified.email).toBe('owner@cobil.local');
+    expect(verified.payload.aal).toBe('aal2');
 
     process.env.COBIL_LOCAL_MODE = 'false';
-    await assert.rejects(() => verifyAccessToken(signed.token));
+    await expect(verifyAccessToken(signed.token)).rejects.toThrow();
   } finally {
     if (prevLocal === undefined) delete process.env.COBIL_LOCAL_MODE;
     else process.env.COBIL_LOCAL_MODE = prevLocal;

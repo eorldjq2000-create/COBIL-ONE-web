@@ -13,10 +13,10 @@ export interface ActiveUserPresence {
 
 interface LockHolder {
   memberId: string;
-  userId: string;
+  user_id: string;
   userName: string;
   tabId: string;
-  updatedAt: number;
+  updated_at: number;
 }
 
 interface LockApiResponse {
@@ -173,11 +173,11 @@ export function useRealtimePresence(docId: string, _currentUser: unknown) {
     isLockedByOthers && holder
       ? [
           {
-            uid: holder.userId,
+            uid: holder.user_id,
             userName: holder.userName,
             userEmail: '',
             editingTarget: docId,
-            lastActive: holder.updatedAt,
+            lastActive: holder.updated_at,
           },
         ]
       : [];

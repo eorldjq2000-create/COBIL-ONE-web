@@ -77,7 +77,7 @@ export async function POST(req: Request): Promise<Response> {
         companyId,
         resourceKey: input.resourceKey,
         memberId: member.id,
-        userId: authUser.id,
+        user_id: authUser.id,
         userName: member.display_name || authUser.email || '사용자',
         tabId: input.tabId,
         force: input.force,
