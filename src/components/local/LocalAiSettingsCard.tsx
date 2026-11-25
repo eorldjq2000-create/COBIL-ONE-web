@@ -96,18 +96,18 @@ export default function LocalAiSettingsCard() {
             ))}
           </select>
         ) : (
-          <p className="text-amber-600 dark:text-amber-400">설치된 모델이 없습니다. 아래에서 기본 모델(약 2.0GB)을 내려받거나 PC의 `.gguf` 파일을 등록해 주세요.</p>
+          <p className="text-amber-600 dark:text-amber-400">설치된 모델이 없습니다. 아래에서 기본 모델(약 2.0GB)을 설치하거나 PC의 `.gguf` 파일을 등록해 주세요.</p>
         )}
 
         <div className="flex flex-wrap gap-2 pt-1">
           <button
             type="button"
             disabled={busy || downloading}
-            onClick={() => void runAction({ action: 'install_default_model' }, 'Qwen2.5-3B 오프라인 모델 다운로드를 시작했습니다.')}
+            onClick={() => void runAction({ action: 'install_default_model' }, 'Qwen2.5-3B 오프라인 모델 설치를 시작했습니다.')}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-semibold disabled:opacity-50 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{downloading ? `다운로드 중 (${status?.installProgress.percent ?? 0}%)` : '기본 경량 모델 설치 (Qwen2.5-3B ~2.0GB)'}</span>
+            <span>{downloading ? `설치 중 (${status?.installProgress.percent ?? 0}%)` : '기본 경량 모델 설치 (Qwen2.5-3B ~2.0GB)'}</span>
           </button>
         </div>
 
