@@ -36,6 +36,7 @@ begin
 end;
 
 #include "wizard-license.iss"
+#include "wizard-dir.iss"
 
 procedure OnDocTabClick(Sender: TObject);
 begin
@@ -105,6 +106,7 @@ begin
   CbPrivacy := MakeCheck(ConsentPage, ScaleX(12), ScaleY(190), SurfaceW - ScaleX(12), ScaleY(18), ExpandConstant('{cm:CbPrivacy}'), @OnConsentItemClick);
   CbBackup := MakeCheck(ConsentPage, ScaleX(12), ScaleY(212), SurfaceW - ScaleX(12), ScaleY(18), ExpandConstant('{cm:CbBackup}'), @OnConsentItemClick);
   CreateLicensePageUI();
+  CreateCommonDirUI();
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -117,6 +119,10 @@ var
   Code: String;
 begin
   Result := True;
+  if (CurPageID = wpSelectDir) and not ConfirmInstallDir() then
+  begin
+    Result := False; Exit;
+  end;
   if CurPageID = LicensePage.ID then
   begin
     Code := AssembleLicenseCode();

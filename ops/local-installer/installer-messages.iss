@@ -23,6 +23,9 @@ korean.RunInitMsg=로컬 보안 키 및 환경설정 파일 생성 중...
 korean.RunFirewallMsg=사내 LAN 접속 방화벽 규칙 추가 중...
 korean.RunManualDesc=고객 안내 매뉴얼(PDF) 열기
 korean.UninstallDeleteDataPrompt=설치된 프로그램 제거가 완료되었습니다.%n%n저장된 사내 데이터베이스(data 폴더)도 모두 영구 삭제하시겠습니까? (아니오를 선택하면 데이터가 보존됩니다)
+korean.CbCommonDir=공용 폴더에 설치합니다(권장)
+korean.DirCommonNote=모든 직원 계정이 함께 쓰도록 공용 폴더에 설치하세요. 바탕화면·문서·OneDrive 같은 개인 폴더는 피하세요. 회사 데이터는 설치 폴더 안의 data 폴더에 저장됩니다.
+korean.DirPersonalWarn=고른 폴더는 개인 폴더(사용자 프로필·바탕화면·문서·OneDrive)입니다.%n%n여기에 설치하면 다른 Windows 계정에서 쓸 수 없고, OneDrive 가 회사 데이터를 인터넷 저장소로 동기화할 수 있습니다.%n%n그래도 이 폴더에 설치하시겠습니까? (권장: [아니요]를 누르고 "공용 폴더에 설치합니다(권장)"를 켜세요)
 
 english.TaskDesktopIcon=Create a desktop shortcut for COBIL-ONE
 english.TaskAutoStart=Start COBIL-ONE server automatically in background on Windows startup
@@ -48,6 +51,9 @@ english.RunInitMsg=Generating local security keys and configuration...
 english.RunFirewallMsg=Adding Windows Firewall rule for office LAN access...
 english.RunManualDesc=Open Customer Guide Manual (PDF)
 english.UninstallDeleteDataPrompt=COBIL-ONE has been uninstalled.%n%nDo you also want to permanently delete all local company database files (data folder)? (Select No to keep your data)
+english.CbCommonDir=Install to the shared folder (recommended)
+english.DirCommonNote=Install to a shared folder so every staff account can use COBIL-ONE. Avoid personal folders such as Desktop, Documents or OneDrive. Company data is stored in the data folder inside the install folder.
+english.DirPersonalWarn=The selected folder is a personal folder (user profile, Desktop, Documents or OneDrive).%n%nOther Windows accounts cannot use it, and OneDrive may sync company data to cloud storage.%n%nInstall to this folder anyway? (Recommended: choose No and turn on "Install to the shared folder (recommended)")
 
 japanese.TaskDesktopIcon=デスクトップに COBIL-ONE ショートカットを作成
 japanese.TaskAutoStart=Windows 起動時にバックグラウンドサーバーを自動開始
@@ -73,6 +79,9 @@ japanese.RunInitMsg=ローカルセキュリティキーおよび設定ファイ
 japanese.RunFirewallMsg=社内LANアクセス用ファイアウォール規則を追加中...
 japanese.RunManualDesc=顧客案内マニュアル (PDF) を開く
 japanese.UninstallDeleteDataPrompt=COBIL-ONE のアンインストールが完了しました。%n%nローカルのデータベースファイル（data フォルダ）も完全に削除しますか？
+japanese.CbCommonDir=共用フォルダーにインストールする（推奨）
+japanese.DirCommonNote=すべての社員アカウントで使えるよう共用フォルダーにインストールしてください。デスクトップ・ドキュメント・OneDrive などの個人フォルダーは避けてください。会社データはインストール先の data フォルダーに保存されます。
+japanese.DirPersonalWarn=選択したフォルダーは個人フォルダー（ユーザープロファイル・デスクトップ・ドキュメント・OneDrive）です。%n%n他の Windows アカウントからは使えず、OneDrive が会社データをクラウドへ同期する場合があります。%n%nこのフォルダーにインストールしますか？（推奨：「いいえ」を選び「共用フォルダーにインストールする（推奨）」をオンにしてください）
 
 chinese.TaskDesktopIcon=在桌面创建 COBIL-ONE 快捷方式
 chinese.TaskAutoStart=开机时在后台自动启动 COBIL-ONE 服务器
@@ -98,3 +107,6 @@ chinese.RunInitMsg=正在生成本地安全密钥和配置文件...
 chinese.RunFirewallMsg=正在添加局域网防火墙放行规则...
 chinese.RunManualDesc=打开客户使用手册 (PDF)
 chinese.UninstallDeleteDataPrompt=COBIL-ONE 卸载已完成。%n%n是否同时永久删除本地公司数据库文件夹 (data)？
+chinese.CbCommonDir=安装到公用文件夹（推荐）
+chinese.DirCommonNote=请安装到公用文件夹，以便所有员工账户都能使用。请避免桌面、文档、OneDrive 等个人文件夹。公司数据保存在安装文件夹内的 data 文件夹中。
+chinese.DirPersonalWarn=所选文件夹是个人文件夹（用户配置文件、桌面、文档或 OneDrive）。%n%n其他 Windows 账户无法使用，且 OneDrive 可能会将公司数据同步到云端。%n%n仍要安装到此文件夹吗？（推荐：选择“否”并勾选“安装到公用文件夹（推荐）”）

@@ -56,6 +56,23 @@ test('Windows installer includes 4-language consent, 4-box license gate, icon, o
   assert.match(obfContent, /Do NOT reverse-engineer/);
   assert.match(obfContent, /--env-target=/);
 
+  assert.match(issContent, /AppSupportURL=https:\/\/cobil\.kr\/ko\/contact/);
+  assert.match(issContent, /DefaultDirName=\{autopf\}\\COBIL-ONE/);
+  assert.match(codeContent, /#include "wizard-dir\.iss"/);
+  assert.match(codeContent, /CreateCommonDirUI\(\);/);
+  assert.match(codeContent, /\(CurPageID = wpSelectDir\) and not ConfirmInstallDir\(\)/);
+  assert.match(psContent, /wizard-dir\.iss/);
+  assert.match(psContent, /-Filter 'COBIL-ONE_\*\.html'/);
+  for (const lang of ['korean', 'english', 'japanese', 'chinese']) {
+    for (const key of ['CbCommonDir', 'DirCommonNote', 'DirPersonalWarn']) assert.match(msgContent, new RegExp(`^${lang}\\.${key}=`, 'm'));
+  }
+  assert.ok(msgContent.includes('korean.CbCommonDir=공용 폴더에 설치합니다(권장)'));
+  const dirContent = fs.readFileSync(path.join(installerDir, 'wizard-dir.iss'), 'utf8');
+  assert.match(dirContent, /CbCommonDir\.Checked := \(WizardForm\.PrevAppDir = ''\)/);
+  assert.match(dirContent, /if WizardSilent then Exit;/);
+  assert.match(dirContent, /GetEnv\('OneDrive'\)/);
+  assert.match(dirContent, /MB_DEFBUTTON2/);
+
   const icoRaw = fs.readFileSync(path.join(installerDir, 'cobil-one.ico'));
   assert.ok(icoRaw.length > 1000);
   assert.deepEqual([...icoRaw.subarray(0, 4)], [0x00, 0x00, 0x01, 0x00]);
@@ -79,7 +96,7 @@ test('Windows installer includes 4-language consent, 4-box license gate, icon, o
     }
   }
 
-  for (const codeFile of ['envBootstrap.mjs', 'launcher.mjs', 'updater.mjs', 'obfuscate-stage.mjs', 'build-windows-installer.ps1', 'cobil-one.iss', 'installer-messages.iss', 'wizard-code.iss', 'wizard-license.iss', '__tests__/localInstaller.test.mjs', '__tests__/installerPackaging.test.mjs']) {
+  for (const codeFile of ['envBootstrap.mjs', 'launcher.mjs', 'updater.mjs', 'obfuscate-stage.mjs', 'build-windows-installer.ps1', 'cobil-one.iss', 'installer-messages.iss', 'wizard-code.iss', 'wizard-license.iss', 'wizard-dir.iss', '__tests__/localInstaller.test.mjs', '__tests__/installerPackaging.test.mjs']) {
     const lineCount = fs.readFileSync(path.join(installerDir, codeFile), 'utf8').split(/\r?\n/).length;
     assert.ok(lineCount <= 200, `${codeFile} must be <= 200 lines (got ${lineCount})`);
   }

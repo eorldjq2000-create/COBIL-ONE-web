@@ -103,11 +103,15 @@ try {
     Copy-TextWithUtf8Bom -SourcePath (Join-Path $PSScriptRoot 'installer-messages.iss') -DestPath (Join-Path $StageDir 'installer-messages.iss')
     Copy-TextWithUtf8Bom -SourcePath (Join-Path $PSScriptRoot 'wizard-code.iss') -DestPath (Join-Path $StageDir 'wizard-code.iss')
     Copy-TextWithUtf8Bom -SourcePath (Join-Path $PSScriptRoot 'wizard-license.iss') -DestPath (Join-Path $StageDir 'wizard-license.iss')
+    Copy-TextWithUtf8Bom -SourcePath (Join-Path $PSScriptRoot 'wizard-dir.iss') -DestPath (Join-Path $StageDir 'wizard-dir.iss')
     $StageManualPdf = Join-Path $StageDocs $ManualItem.Name
     Copy-Item -LiteralPath $ManualItem.FullName -Destination $StageManualPdf -Force
     if (-not (Test-Path -LiteralPath $StageManualPdf)) { throw "Failed to stage manual PDF: $StageManualPdf" }
 
     New-Item -ItemType Directory -Path $InstallerOutDir -Force | Out-Null
+    $GuideItem = Get-ChildItem -LiteralPath $ManualDir -Filter 'COBIL-ONE_*.html' | Select-Object -First 1
+    if (-not $GuideItem) { throw "Install guide HTML not found in $ManualDir" }
+    Copy-Item -LiteralPath $GuideItem.FullName -Destination (Join-Path $InstallerOutDir $GuideItem.Name) -Force
     $IsccPath = @(
         (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
         'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
