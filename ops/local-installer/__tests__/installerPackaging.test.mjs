@@ -84,3 +84,21 @@ test('Windows installer includes 4-language consent, 4-box license gate, icon, o
     assert.ok(lineCount <= 200, `${codeFile} must be <= 200 lines (got ${lineCount})`);
   }
 });
+
+test('install guide HTML is the only COBIL-ONE_*.html in docs/manual and lists SmartScreen, Drive, common folder, homepage-only contact', () => {
+  const manualDir = path.resolve(installerDir, '..', '..', 'docs', 'manual');
+  const guideName = 'COBIL-ONE_설치안내_v1.0.html';
+  const htmlFiles = fs.readdirSync(manualDir).filter((f) => f.startsWith('COBIL-ONE_') && f.endsWith('.html'));
+  assert.deepEqual(htmlFiles, [guideName]);
+  const raw = fs.readFileSync(path.join(manualDir, guideName));
+  assert.equal(raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf, false, 'install guide must not have UTF-8 BOM');
+  const text = raw.toString('utf8');
+  for (const marker of ['Windows의 PC 보호', '추가 정보', '실행', '바이러스 검사를 할 수 없습니다', '무시하고 다운로드', '공용 폴더에 설치합니다(권장)', 'OneDrive', '로컬 자동 백업 설정', 'USB 외장하드', '사내 NAS', '나중에', 'https://cobil.kr/ko/contact']) {
+    assert.ok(text.includes(marker), `install guide missing: ${marker}`);
+  }
+  assert.deepEqual([...new Set(text.match(/https:\/\/[^\s"'<>]+/g) ?? [])], ['https://cobil.kr/ko/contact']);
+  assert.deepEqual(text.match(/href="[^"]*"/g) ?? [], ['href="https://cobil.kr/ko/contact"']);
+  assert.equal(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(text), false, 'install guide must not list an email contact');
+  assert.equal(/0\d{1,2}-\d{3,4}-\d{4}/.test(text), false, 'install guide must not list a phone contact');
+  assert.equal(/<script/i.test(text), false, 'install guide must not contain scripts');
+});
