@@ -50,6 +50,7 @@ describe('W4 Z-S: 백업 및 복구 안전성·무결성 테스트 (w4_z_backup)
     // 백업 1회 실행
     backupResult = await runBackup({
       companyId: env.seed.companyAId,
+      operatorAuthorized: true,
       databaseUrl: sourceUrl,
       storageDir,
       encryptionKey,
