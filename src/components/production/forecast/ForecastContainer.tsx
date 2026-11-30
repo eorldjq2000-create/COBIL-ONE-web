@@ -83,7 +83,7 @@ export default function ForecastContainer() {
         basis_at: new Date().toISOString(),
         algorithm_version: selectedAlgorithm,
       });
-      toast.success(t('수요예측 계산이 성공적으로 완료되었습니다.'));
+      toast.success(t('수요예측 버전이 등록되었습니다.'));
       refetch();
     } catch (err: unknown) {
       console.error(err);

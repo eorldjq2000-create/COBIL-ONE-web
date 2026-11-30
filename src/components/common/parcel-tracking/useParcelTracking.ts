@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import type { ParcelTrackingData } from '@/app/api/external-apis/tracking/route';
 import type { SyncStatus } from '@/lib/external-apis/apiProxy';
 import { useApiClient } from '@/lib/apiClient';
+import { v2Fetch } from '@/lib/v2/client';
+import { toast } from 'sonner';
 import { OFFICIAL_TRACKING_URLS, ParcelTrackingModalProps } from './types';
 
 export function useParcelTracking(props: ParcelTrackingModalProps) {
@@ -81,10 +83,27 @@ export function useParcelTracking(props: ParcelTrackingModalProps) {
     if (!poId || !itemId || !company_code) return;
     setConfirming(true);
     try {
-      // v2 external-apis 부재: 클라이언트 수동 입고 수령 확인 처리
+      const q = props.warehouseId ? `?warehouse_id=${encodeURIComponent(props.warehouseId)}&limit=1` : '?limit=1';
+      const locRes = await v2Fetch<{ rows?: Array<{ id: string }> }>(`/api/v2/r/stock-locations${q}`);
+      const locId = locRes?.rows?.[0]?.id;
+      if (!locId) {
+        toast.error('입고 가능한 창고 위치를 찾을 수 없습니다.');
+        return;
+      }
+      await v2Fetch('/api/v2/stock-receipts', {
+        method: 'POST',
+        body: JSON.stringify({
+          purchase_order_id: poId,
+          item_id: itemId,
+          to_location_id: locId,
+          quantity: Number(props.quantity) || 1,
+        }),
+      });
       setConfirmed(true);
-    } catch (err) {
-      console.error('Failed to manually confirm receipt:', err);
+      toast.success('입고 수령이 서버에 반영되었습니다.');
+    } catch (err: unknown) {
+      setConfirmed(false);
+      toast.error(err instanceof Error ? err.message : '입고 수령 처리에 실패했습니다.');
     } finally {
       setConfirming(false);
     }

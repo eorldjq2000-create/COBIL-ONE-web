@@ -5,7 +5,8 @@ import ModalPortal from '@/components/common/ModalPortal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useV2Mutation } from '@/hooks/v2/useV2Mutation';
 import { useV2List } from '@/hooks/v2/useV2List';
-import { X, Info } from 'lucide-react';
+import { v2Mutate } from '@/lib/v2/client';
+import { X } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -13,20 +14,20 @@ interface Props {
   onSuccess: () => void;
 }
 
-interface PartyItem {
-  id: string;
-  party_code?: string;
-  legal_name?: string;
-  trade_name?: string;
-}
+interface PartyItem { id: string; party_code?: string; legal_name?: string; trade_name?: string; }
+interface MasterItem { id: string; sku?: string; code?: string; name?: string; }
 
 export function SubcontractOrderCreateModal({ isOpen, onClose, onSuccess }: Props) {
   const { t } = useLanguage();
   const { data: partiesData } = useV2List<PartyItem>('parties');
+  const { data: itemsData } = useV2List<MasterItem>('items');
   const { mutate: createOrder, loading: submitting } = useV2Mutation('subcontract-orders');
 
   const [subcontractorId, setSubcontractorId] = useState('');
   const [orderDate, setOrderDate] = useState(new Date().toISOString().slice(0, 10));
+  const [itemId, setItemId] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [unitPrice, setUnitPrice] = useState('0');
   const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
@@ -34,17 +35,19 @@ export function SubcontractOrderCreateModal({ isOpen, onClose, onSuccess }: Prop
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-
-    if (!subcontractorId) {
-      setErrorMsg(t('외주처를 선택해주세요.'));
-      return;
-    }
+    if (!subcontractorId) { setErrorMsg(t('외주처를 선택해주세요.')); return; }
+    if (!itemId) { setErrorMsg(t('외주 품목을 선택해주세요.')); return; }
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) { setErrorMsg(t('수량은 1 이상이어야 합니다.')); return; }
 
     try {
-      await createOrder({
-        subcontractor_id: subcontractorId,
-        order_date: orderDate,
-      });
+      const created = await createOrder({ subcontractor_id: subcontractorId, order_date: orderDate }) as { id?: string } | null;
+      if (created?.id) {
+        await v2Mutate('/api/v2/r/subcontract-order-lines', {
+          method: 'POST',
+          body: JSON.stringify({ subcontract_order_id: created.id, item_id: itemId, quantity: qty, unit_price: Number(unitPrice) || 0 }),
+        });
+      }
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -89,14 +92,31 @@ export function SubcontractOrderCreateModal({ isOpen, onClose, onSuccess }: Prop
                 className="mt-1 w-full rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                <Info className="h-4 w-4 shrink-0 text-blue-500" />
-                <span>{t('외주 발주 자원 안내')}</span>
+            <div>
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('외주 품목')}</label>
+              <select
+                aria-label={t('외주 품목')}
+                value={itemId}
+                onChange={(e) => setItemId(e.target.value)}
+                className="mt-1 w-full rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-800"
+              >
+                <option value="">{t('품목 선택')}</option>
+                {(itemsData || []).map((it: MasterItem) => (
+                  <option key={it.id} value={it.id}>{`${it.sku || it.code || it.id.slice(0, 8)} - ${it.name || ''}`}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('발주 수량')}</label>
+                <input type="number" min="1" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)}
+                  className="mt-1 w-full rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-800" />
               </div>
-              <p className="mt-1">
-                {t('v2 자원(subcontract-orders) 표준에 따라 기본 발주 문서가 등록됩니다. 품목·수량·단가(subcontract-order-lines) 입력은 자원 보강 후 순차 지원됩니다.')}
-              </p>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('임가공 단가(원)')}</label>
+                <input type="number" min="0" step="any" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)}
+                  className="mt-1 w-full rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-800" />
+              </div>
             </div>
             <div className="flex justify-end gap-2 border-t pt-3 dark:border-slate-800">
               <button

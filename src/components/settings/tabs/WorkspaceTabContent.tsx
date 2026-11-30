@@ -56,7 +56,7 @@ export function WorkspaceTabContent({
         router={router}
       />
       <CompanyProfileSection appUser={appUser} />
-      <IntegrationCenterCard />
+      {!localMode && <IntegrationCenterCard />}
       {!localMode && <UsageMonthlyCard />}
       {!localMode && <ApiKeysPanel />}
       {!localMode && <WebhooksPanel />}

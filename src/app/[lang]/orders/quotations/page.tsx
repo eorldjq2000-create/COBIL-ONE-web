@@ -35,7 +35,7 @@ export default function QuotationsPage() {
         <input value={search} onChange={e => setSearch(e.target.value)} className="border rounded-xl p-2 dark:bg-neutral-900" />
       </label>
       {data.error ? <p role="alert">{t('견적서 목록을 불러오지 못했습니다.')}</p> :
-        <QuotationList loading={data.loading} quotations={filtered} parties={data.clients} onPrint={setPrinting} onConvertToContract={setConverting} />}
+        <QuotationList loading={data.loading} quotations={filtered} parties={data.clients} onPrint={setPrinting} onConvertToContract={setConverting} onRefresh={() => { void data.fetchQuotations(); }} />}
       {converting && <ConvertToContractModal quotation={converting} onClose={() => setConverting(null)} onSuccess={() => { setConverting(null); void data.fetchQuotations(); }} />}
       {printing && <QuotationPrintModal quotation={printing} onClose={() => setPrinting(null)} />}
     </main>

@@ -37,15 +37,15 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
     if (!canWrite) return toast.error(t('출하 처리 권한이 없습니다.'));
     if (!selectedWarehouseId) return toast.error(t('창고를 선택해주세요.'));
     const orderItems = Array.isArray(order.items) ? order.items : [];
-    let lines: { item_key: string; qty: number }[] | undefined = undefined;
+    let lines: { sales_order_line_id: string; quantity: number }[] | undefined = undefined;
     if (orderItems.length > 0) {
-      const builtLines: { item_key: string; qty: number }[] = [];
+      const builtLines: { sales_order_line_id: string; quantity: number }[] = [];
       for (let idx = 0; idx < orderItems.length; idx++) {
         const item = orderItems[idx], itemKey = String(item.item_id || item.docId || idx);
         const remaining = Math.max(0, (Number(item.quantity ?? item.qty) || 0) - (Number(item.shipped_qty) || 0));
         if (remaining <= 0) continue;
         const q = lineQtys[order.id]?.[itemKey] ?? remaining;
-        if (q > 0) builtLines.push({ item_key: itemKey, qty: q });
+        if (q > 0) builtLines.push({ sales_order_line_id: String(item.sales_order_line_id || item.id || itemKey), quantity: q });
       }
       if (builtLines.length === 0) return toast.error(t('출하할 수량을 1개 이상 입력해주세요.'));
       lines = builtLines;
@@ -53,6 +53,7 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
     const payload = {
       sales_order_id: order.id,
       from_location_id: selectedWarehouseId,
+      ...(lines?.length ? { lines } : {}),
     };
     const sig = JSON.stringify(['POST', '/api/v2/shipments', payload]);
     if (!idemRef.current || idemRef.current.sig !== sig) {

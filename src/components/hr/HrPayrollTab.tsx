@@ -1,8 +1,7 @@
 'use client';
 
 import type React from 'react';
-import HrPending from './HrPending';
-import { useLanguage } from '@/contexts/LanguageContext';
+import HrPayrollList from './HrPayrollList';
 
 interface HrPayrollTabProps {
   payrolls: any[];
@@ -28,7 +27,5 @@ interface HrPayrollTabProps {
 }
 
 export function HrPayrollTab(props: HrPayrollTabProps) {
-  const { t } = useLanguage();
-  return <div><HrPending title={t("급여 계산·지급")} actions={["급여 등록","지급 상태 변경"]} />
-  </div>;
+  return <HrPayrollList month={props.payrollFilterMonth} setMonth={props.setPayrollFilterMonth} />;
 }

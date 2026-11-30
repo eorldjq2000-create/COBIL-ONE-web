@@ -72,7 +72,6 @@ export const subcontractResources: ResourceDef[] = [
     name: 'subcontract-order-lines',
     table: 'subcontract_order_line',
     resourceType: 'subcontract_order_line',
-    readOnly: true,
     createSchema: lineCreate,
     listColumns: ['subcontract_order_id', 'item_id', 'quantity', 'unit_price'],
     filters: ['subcontract_order_id', 'item_id'],
