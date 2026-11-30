@@ -122,7 +122,7 @@ describe('PGR38-ID7 Idempotency & Dependency Stability', () => {
     let fetchCount = 0;
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('/api/settings/rank-permissions')) {
+      if (url.includes('/api/v2/settings/rank-permissions')) {
         fetchCount++;
         return jsonResponse({ matrix: {}, migrated: true }, 200);
       }

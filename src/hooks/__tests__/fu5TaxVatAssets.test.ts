@@ -63,6 +63,10 @@ describe('F-U5: 세금계산서, 부가세, 고정자산 & 분석 v2 전환 테�
       });
     }
 
+    if (url.startsWith('/api/v2/r/fixed-assets') && method === 'GET') {
+      return new Response(JSON.stringify({ rows: [{ id: 'asset-1' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+
     if (url === '/api/v2/engines/depreciation/run' && method === 'POST') {
       if (!companyId) return new Response(JSON.stringify({ error: 'COMPANY_ID_REQUIRED' }), { status: 400 });
       return new Response(JSON.stringify({ processed: 1, remaining: 0, skipped: [] }), {
@@ -119,6 +123,9 @@ describe('F-U5: 세금계산서, 부가세, 고정자산 & 분석 v2 전환 테�
 
   it('should run depreciation through /api/v2/engines/depreciation/run', async () => {
     const { result } = renderHook(() => useFixedAssets());
+    await waitFor(() => {
+      expect(result.current.assets.length).toBeGreaterThan(0);
+    });
     await act(async () => {
       await result.current.runDepreciation('2026-11');
     });

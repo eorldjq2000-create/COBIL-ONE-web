@@ -183,11 +183,8 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
             <button type="button" onClick={onClose} className="px-4 py-2 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 rounded-lg font-semibold">
               {t("취소")}
             </button>
-            <button
-              type="submit"
-              disabled={saving || !itemId.trim() || !itemKey.trim() || !itemName.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow-sm disabled:opacity-50"
-            >
+            <button type="submit" disabled={saving || !itemId.trim() || !itemKey.trim() || !itemName.trim()}
+              className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow-sm disabled:opacity-50">
               <Save className="w-3.5 h-3.5" />
               {saving ? t("저장 중...") : (!itemId.trim() || !itemKey.trim() || !itemName.trim()) ? t("선택하세요") : t("기준서 저장")}
             </button>

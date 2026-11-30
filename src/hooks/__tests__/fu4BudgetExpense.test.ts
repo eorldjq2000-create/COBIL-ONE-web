@@ -38,6 +38,10 @@ describe('F-U4: 예산 관리, 법인카드 & 경비 v2 전환 테스트', () =>
         return { ok: false, status: 400, json: async () => ({ error: 'Missing x-company-id' }) };
       }
 
+      if (url.includes('/api/v2/r/budgets') && method === 'GET') {
+        return { ok: true, status: 200, json: async () => ({ rows: [{ id: 'bgt-2026', fiscal_year: 2026 }] }) };
+      }
+
       if (url.includes('/api/v2/engines/budget') && method === 'GET') {
         return {
           ok: true,

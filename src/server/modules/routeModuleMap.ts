@@ -52,6 +52,7 @@ export const ROUTE_PREFIX_MODULES: Readonly<Record<string, W4ModuleId>> = Object
   sales: 'S',
   'sales-orders': 'S',
   service: 'Q',
+  settings: 'C',
   shipments: 'L',
   'stock-receipts': 'I',
   trade: 'T',

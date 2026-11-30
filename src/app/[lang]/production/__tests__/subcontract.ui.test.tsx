@@ -71,6 +71,12 @@ describe('Subcontract UI tests (PGR9-K3)', () => {
           offset: 0,
         });
       }
+      if (url.includes('/api/v2/r/items')) {
+        return jsonResponse({ rows: [{ id: 'item-1', code: 'IT-001', name: '열처리 품목' }], limit: 200, offset: 0 });
+      }
+      if (url.includes('/api/v2/r/subcontract-order-lines') && init?.method === 'POST') {
+        return jsonResponse({ id: 'scol-1' }, 201);
+      }
       return jsonResponse({ rows: [], limit: 50, offset: 0 });
     });
 
@@ -101,8 +107,9 @@ describe('Subcontract UI tests (PGR9-K3)', () => {
     const modalSubmitBtn = initialSubmitBtns[initialSubmitBtns.length - 1];
     expect(modalSubmitBtn.hasAttribute('disabled')).toBe(true);
 
-    // 외주처 선택 (법인명: 동아열처리)
+    // 외주처 선택 (법인명: 동아열처리) 및 외주 품목 선택
     fireEvent.change(select, { target: { value: 'sub-p-1' } });
+    fireEvent.change(screen.getByLabelText('외주 품목'), { target: { value: 'item-1' } });
     expect(modalSubmitBtn.hasAttribute('disabled')).toBe(false);
 
     fireEvent.click(modalSubmitBtn);

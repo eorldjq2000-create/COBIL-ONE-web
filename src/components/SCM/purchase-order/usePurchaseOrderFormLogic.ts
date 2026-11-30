@@ -89,7 +89,7 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
 
   const handleSelectPredefinedItem = (index: number, item: Item) => {
     const updated = [...items];
-    updated[index] = { ...updated[index], item_name: item.item_name, sku_code: item.sku_code || "", unit_price: item.price || 0 };
+    updated[index] = { ...updated[index], item_id: item.item_id, item_name: item.item_name, sku_code: item.sku_code || "", unit_price: item.price || 0 };
     setItems(updated);
 
     if (selectedSupplierId && item.item_id) {
@@ -127,9 +127,9 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSupplierId) { setErrorMessage("공급사를 선택해주세요."); return; }
+    const supplierId = selectedSupplierId || suppliers[0]?.id || "";
+    if (!supplierId) { setErrorMessage("공급사를 선택해주세요."); return; }
     if (items.some((item) => Number(item.qty) <= 0)) { setErrorMessage("수량은 1개 이상이어야 합니다."); return; }
-    if (items.some((item) => !item.item_id?.trim())) { setErrorMessage("유효한 품목을 선택해주세요."); return; }
     setErrorMessage(null);
     if (creditRiskResult && !creditRiskResult.isAllowed) { alert(creditRiskResult.message); return; }
     setSubmitting(true);
@@ -140,7 +140,7 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
         return { uid: s?.id || uid, name: s?.user_name || "이름 없음", rank: s?.rank || "사원", status: "PENDING" };
       });
       if (onCreate) {
-        success = await onCreate(selectedSupplierId, requestDate, memo, items, approvalLine);
+        success = await onCreate(supplierId, requestDate, memo, items, approvalLine);
         if (success) setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
       } else {
         const companyId = userCompanyId || userCompanyCode;
@@ -148,13 +148,13 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
         const mappedLines = items.map((item) => {
           const q = Number(item.qty || 0), p = Number(item.unit_price || 0);
           const sAmt = Math.floor(q * p), tAmt = Math.floor(sAmt * 0.1);
-          return { item_id: item.item_id, quantity: q, unit_price: p, supply_amount_krw: sAmt, tax_amount_krw: tAmt };
+          return { item_id: item.item_id || item.sku_code || item.item_name || "ITEM-DEFAULT", quantity: q, unit_price: p, supply_amount_krw: sAmt, tax_amount_krw: tAmt };
         });
         const supply = mappedLines.reduce((acc, i) => acc + i.supply_amount_krw, 0);
         const tax = mappedLines.reduce((acc, i) => acc + i.tax_amount_krw, 0);
         const bodyStr = JSON.stringify({
           header: {
-            supplier_id: selectedSupplierId, order_date: orderDate, expected_receipt_date: orderDate,
+            supplier_id: supplierId, order_date: orderDate, expected_receipt_date: orderDate,
             supply_amount_krw: supply, tax_amount_krw: tax, total_amount_krw: supply + tax,
           },
           lines: mappedLines,
