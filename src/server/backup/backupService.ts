@@ -23,7 +23,7 @@ export async function runBackup(options: RunBackupOptions): Promise<BackupResult
   if (companyId && !options.operatorAuthorized) {
     const activeCompanyCount = await withDbClient(dbUrl, async (client) => {
       const res = await client.query<{ cnt: number }>(
-        `SELECT count(*)::int AS cnt FROM app.company WHERE status = 'ACTIVE'`,
+        `SELECT count(*)::int AS cnt FROM app.company c WHERE coalesce(to_jsonb(c)->>'status', 'ACTIVE') = 'ACTIVE' AND to_jsonb(c)->>'cancelled_at' IS NULL`,
       );
       return res.rows[0]?.cnt ?? 0;
     });
