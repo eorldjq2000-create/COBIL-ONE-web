@@ -77,6 +77,12 @@ export async function POST(req: Request): Promise<Response> {
       return Response.json(await getLocalAiStatus(), { status: 202 });
     }
     if (input.action === 'import_model_path') {
+      if (auth.user.payload.aal !== 'aal2') {
+        return formatErrorResponse(403, 'MFA_REQUIRED', '로컬 AI 모델 경로 가져오기에는 2차 인증(PIN)이 필요합니다');
+      }
+      if (/^(?:\\\\|\/\/)/.test(input.path.trim())) {
+        return formatErrorResponse(400, 'INVALID_MODEL_PATH', '네트워크(UNC) 경로의 모델 파일은 가져올 수 없습니다');
+      }
       const model = importLocalModel(input.path);
       return Response.json({ model, status: await getLocalAiStatus() });
     }

@@ -136,9 +136,11 @@ async function main() {
   }
 
   console.log(`[COBIL-ONE] Starting COBIL-ONE server...`);
+  const { COBIL_PG_ADMIN_PASSWORD: _omitAdminPass, ...baseEnv } = process.env;
+  const pgBinEnv = pgInfo.pgBinDir ? { PG_DUMP_PATH: path.join(pgInfo.pgBinDir, 'pg_dump.exe'), PG_RESTORE_PATH: path.join(pgInfo.pgBinDir, 'pg_restore.exe') } : {};
   const child = spawn(process.execPath, [serverEntry], {
     cwd: appDir,
-    env: { ...process.env, HOSTNAME: process.env.HOSTNAME || '0.0.0.0', PORT: String(port), COBIL_BASE_DIR: baseDir, PG_APP_URL: process.env.PG_APP_URL || process.env.DATABASE_URL || '' },
+    env: { ...baseEnv, TZ: 'Asia/Seoul', ...pgBinEnv, HOSTNAME: baseEnv.HOSTNAME || '0.0.0.0', PORT: String(port), COBIL_BASE_DIR: baseDir, PG_APP_URL: baseEnv.PG_APP_URL || baseEnv.DATABASE_URL || '' },
     stdio: 'inherit',
   });
   const cleanup = () => {

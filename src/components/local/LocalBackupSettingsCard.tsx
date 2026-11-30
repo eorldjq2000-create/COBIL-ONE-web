@@ -7,12 +7,11 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { apiFetch } from '@/lib/apiClient';
 import type { BackupTargetType } from '@/server/backup/localBackupConfig';
 
-const BACKUP_TARGET_TYPES: readonly BackupTargetType[] = ['LOCAL_DIR', 'EXTERNAL_DRIVE', 'NAS', 'GOOGLE_DRIVE'];
+const BACKUP_TARGET_TYPES: readonly BackupTargetType[] = ['LOCAL_DIR', 'EXTERNAL_DRIVE', 'NAS'];
 
 interface BackupSettingsForm {
   target_type: BackupTargetType;
   directory_path: string;
-  google_drive_folder_id: string;
   schedule_time: string;
   retention_days: number;
   enabled: boolean;
@@ -21,7 +20,6 @@ interface BackupSettingsForm {
 const DEFAULT_FORM: BackupSettingsForm = {
   target_type: 'LOCAL_DIR',
   directory_path: '',
-  google_drive_folder_id: '',
   schedule_time: '03:00',
   retention_days: 30,
   enabled: false,
@@ -39,12 +37,12 @@ export default function LocalBackupSettingsCard() {
       try {
         const res = await apiFetch('/api/v2/operations/backups/settings');
         if (!res.ok) return;
-        const data = (await res.json()) as { settings?: Partial<BackupSettingsForm> & { directory_path?: string | null; google_drive_folder_id?: string | null } };
+        const data = (await res.json()) as { settings?: Partial<BackupSettingsForm> & { directory_path?: string | null } };
         if (active && data.settings) {
+          const loadedType = data.settings.target_type;
           setForm({
-            target_type: data.settings.target_type ?? 'LOCAL_DIR',
+            target_type: loadedType && BACKUP_TARGET_TYPES.includes(loadedType) ? loadedType : 'LOCAL_DIR',
             directory_path: data.settings.directory_path ?? '',
-            google_drive_folder_id: data.settings.google_drive_folder_id ?? '',
             schedule_time: data.settings.schedule_time ?? '03:00',
             retention_days: data.settings.retention_days ?? 30,
             enabled: Boolean(data.settings.enabled),
@@ -62,21 +60,18 @@ export default function LocalBackupSettingsCard() {
   const targetLabel = (type: BackupTargetType): string => {
     if (type === 'LOCAL_DIR') return t('local.backup.targetLocalDir');
     if (type === 'EXTERNAL_DRIVE') return t('local.backup.targetExternalDrive');
-    if (type === 'NAS') return t('local.backup.targetNas');
-    return t('local.backup.targetGoogleDrive');
+    return t('local.backup.targetNas');
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const isDrive = form.target_type === 'GOOGLE_DRIVE';
       const res = await apiFetch('/api/v2/operations/backups/settings', {
         method: 'PUT',
         body: JSON.stringify({
           target_type: form.target_type,
-          directory_path: isDrive ? null : form.directory_path.trim() || null,
-          google_drive_folder_id: isDrive ? form.google_drive_folder_id.trim() || null : null,
+          directory_path: form.directory_path.trim() || null,
           schedule_time: form.schedule_time,
           retention_days: Math.max(1, Math.min(3650, Number(form.retention_days) || 30)),
           enabled: form.enabled,
@@ -122,17 +117,10 @@ export default function LocalBackupSettingsCard() {
                 {BACKUP_TARGET_TYPES.map((type) => <option key={type} value={type}>{targetLabel(type)}</option>)}
               </select>
             </div>
-            {form.target_type === 'GOOGLE_DRIVE' ? (
-              <div>
-                <label htmlFor="backup-drive-id" className={labelCls}>{t('local.backup.driveFolderLabel')}</label>
-                <input id="backup-drive-id" type="text" value={form.google_drive_folder_id} onChange={(e) => setForm((p) => ({ ...p, google_drive_folder_id: e.target.value }))} placeholder={t('local.backup.driveFolderPlaceholder')} className={inputCls} />
-              </div>
-            ) : (
-              <div>
-                <label htmlFor="backup-dir-path" className={labelCls}>{t('local.backup.pathLabel')}</label>
-                <input id="backup-dir-path" type="text" value={form.directory_path} onChange={(e) => setForm((p) => ({ ...p, directory_path: e.target.value }))} placeholder={t('local.backup.pathPlaceholder')} className={inputCls} />
-              </div>
-            )}
+            <div>
+              <label htmlFor="backup-dir-path" className={labelCls}>{t('local.backup.pathLabel')}</label>
+              <input id="backup-dir-path" type="text" value={form.directory_path} onChange={(e) => setForm((p) => ({ ...p, directory_path: e.target.value }))} placeholder={t('local.backup.pathPlaceholder')} className={inputCls} />
+            </div>
             <div>
               <label htmlFor="backup-schedule-time" className={labelCls}>{t('local.backup.scheduleTimeLabel')}</label>
               <input id="backup-schedule-time" type="time" value={form.schedule_time} onChange={(e) => setForm((p) => ({ ...p, schedule_time: e.target.value }))} className={inputCls} />

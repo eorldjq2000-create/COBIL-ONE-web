@@ -68,4 +68,12 @@ describe('C-LIC1 license verify contract', () => {
       expect(res.readOnly).toBe(false);
     }
   });
+
+  it('fails closed on invalid/NaN online licenseExpiresAt and rejects clock rollback on offline ticket', async () => {
+    const ticket = await setupTicket();
+    const badExp = async () => new Response(JSON.stringify({ ok: true, data: { licenseExpiresAt: 'not-a-date', plan: 'LICENSE_3Y' } }), { status: 200 });
+    await expect(getLicenseStatus({ ticket, nowMs: NOW, fetchImpl: badExp })).rejects.toMatchObject({ code: 'INVALID_TOKEN', statusCode: 502 });
+    delete process.env.LICENSE_SERVER_URL;
+    await expect(getLicenseStatus({ ticket, nowMs: NOW - 3_600_000 })).rejects.toMatchObject({ code: 'CLOCK_ROLLBACK', statusCode: 403 });
+  });
 });

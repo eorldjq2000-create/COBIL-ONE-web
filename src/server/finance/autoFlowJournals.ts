@@ -63,7 +63,7 @@ export async function tryCreatePayrollJournal(params: {
     const entry = await createAutoJournal(
       { client, companyId, branchId, memberId: actorId, idempotencyKey: params.idempotencyKey },
       { header: { posting_date: postingDate, description: `급여확정전표 (${params.runId})` }, lines },
-      { type: 'PAYROLL_FINALIZE', id: params.runId, key: `payroll:${params.runId}:finalize` },
+      { type: 'PAYROLL', id: params.runId, key: `payroll:${params.runId}:finalize` },
     );
     return { id: entry.id, document_no: entry.document_no, status: entry.status, total_amount: gross };
   }
@@ -74,7 +74,7 @@ export async function tryCreatePayrollJournal(params: {
   const entry = await createAutoJournal(
     { client, companyId, branchId, memberId: actorId, idempotencyKey: params.idempotencyKey },
     { header: { posting_date: postingDate, description: `급여지급전표 (${params.runId})` }, lines: [jLine(payAcc, net, 0), jLine(bankAcc, 0, net)] },
-    { type: 'PAYROLL_PAY', id: params.runId, key: `payroll:${params.runId}:pay` },
+    { type: 'PAYROLL', id: params.runId, key: `payroll:${params.runId}:pay` },
   );
   return { id: entry.id, document_no: entry.document_no, status: entry.status, total_amount: net };
 }
@@ -104,7 +104,7 @@ export async function tryCreateExpenseApprovalJournal(params: {
   const entry = await createAutoJournal(
     { client, companyId, branchId, memberId: actorId, idempotencyKey: params.idempotencyKey },
     { header: { posting_date: postingDate, description: `지출결재 비용전표 (${params.claimId})` }, lines: jLines },
-    { type: 'EXPENSE_CLAIM', id: params.claimId, key: `expense:${params.claimId}:journal` },
+    { type: 'EXPENSE', id: params.claimId, key: `expense:${params.claimId}:journal` },
   );
   return { id: entry.id, document_no: entry.document_no, status: entry.status, total_amount: total };
 }

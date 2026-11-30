@@ -127,6 +127,12 @@ test('checkForUpdate, isAllowedUpdateUrl, and swapWithRollback enforce update sa
   assert.equal(resUp.latestVersion, '1.1.0');
   const resSame = await checkForUpdate({ currentVersion: '1.1.0', licenseServerUrl: 'https://license.cobil.kr', fetchImpl: mockFetchNewer });
   assert.equal(resSame.updateAvailable, false);
+  const resEnvelope = await checkForUpdate({
+    currentVersion: '1.0.0', licenseServerUrl: 'https://license.cobil.kr',
+    fetchImpl: async () => ({ ok: true, status: 200, async json() { return { ok: true, data: { version: '1.2.0', downloadUrl: 'https://license.cobil.kr/c.zip', sha256: 'b'.repeat(64) } }; } }),
+  });
+  assert.equal(resEnvelope.updateAvailable, true);
+  assert.equal(resEnvelope.manifest.downloadUrl, 'https://license.cobil.kr/c.zip');
 
   assert.equal(isAllowedUpdateUrl('https://license.cobil.kr/app.zip'), true);
   assert.equal(isAllowedUpdateUrl('http://127.0.0.1:4000/app.zip'), true);

@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { lstat, mkdir, link, rm, readdir } from 'node:fs/promises';
+import { lstat, mkdir, link, rename, copyFile, constants, rm, readdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -35,7 +35,17 @@ export class LocalBackupStore extends LocalDiskObjectStore implements BackupStor
     const temporary = join(dirname(target), `.${randomUUID()}.tmp`);
     try {
       await pipeline(source, createWriteStream(temporary, { flags: 'wx', mode: 0o600, highWaterMark: 65536 }));
-      await link(temporary, target);
+      try {
+        await link(temporary, target);
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code !== 'EPERM' && code !== 'EXDEV' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EINVAL') throw err;
+        try { await rename(temporary, target); }
+        catch (re) {
+          if ((re as NodeJS.ErrnoException).code !== 'EXDEV') throw re;
+          await copyFile(temporary, target, constants.COPYFILE_EXCL);
+        }
+      }
     } finally { await rm(temporary, { force: true }); }
   }
   async download(key: string): Promise<Readable> { return createReadStream(await this.safePath(key), { highWaterMark: 65536 }); }

@@ -90,7 +90,7 @@ export const POST = defineRoute({
     );
     if (settingRes.rows[0]?.value) {
       const parsed = localBackupSettingsSchema.safeParse(settingRes.rows[0].value);
-      if (parsed.success && parsed.data.enabled && parsed.data.target_type !== 'GOOGLE_DRIVE' && parsed.data.directory_path) {
+      if (parsed.success && parsed.data.enabled && parsed.data.directory_path) {
         storageDir = await assertSafeBackupDirectory(parsed.data.directory_path);
       }
     }

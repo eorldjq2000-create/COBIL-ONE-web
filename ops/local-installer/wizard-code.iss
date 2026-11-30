@@ -123,7 +123,7 @@ begin
   begin
     Result := False; Exit;
   end;
-  if CurPageID = LicensePage.ID then
+  if (CurPageID = LicensePage.ID) and not WizardSilent then
   begin
     Code := AssembleLicenseCode();
     if not IsValidLicenseCodeFormat(Code) then

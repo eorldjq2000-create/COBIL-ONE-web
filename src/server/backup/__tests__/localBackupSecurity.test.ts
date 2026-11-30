@@ -83,8 +83,8 @@ describe('local backup security: pgConnection SSRF & restoreService ownership & 
   });
 
   describe('localBackupConfig validation', () => {
-    it('supports LOCAL_DIR, EXTERNAL_DRIVE, NAS, GOOGLE_DRIVE targets', () => {
-      expect(BACKUP_TARGET_TYPES).toEqual(['LOCAL_DIR', 'EXTERNAL_DRIVE', 'NAS', 'GOOGLE_DRIVE']);
+    it('supports LOCAL_DIR, EXTERNAL_DRIVE, NAS targets and rejects GOOGLE_DRIVE', () => {
+      expect(BACKUP_TARGET_TYPES).toEqual(['LOCAL_DIR', 'EXTERNAL_DRIVE', 'NAS']);
 
       expect(validateLocalBackupSettings({
         target_type: 'LOCAL_DIR', directory_path: join(tmpdir(), 'cobil-backups'),
@@ -101,10 +101,10 @@ describe('local backup security: pgConnection SSRF & restoreService ownership & 
         schedule_time: '00:00', retention_days: 365, enabled: true,
       }).target_type).toBe('NAS');
 
-      expect(validateLocalBackupSettings({
+      expect(() => validateLocalBackupSettings({
         target_type: 'GOOGLE_DRIVE', google_drive_folder_id: '1AbC_dEfGhIjKlMnOpQrStUvWxYz',
         schedule_time: '04:30', retention_days: 30, enabled: true,
-      }).target_type).toBe('GOOGLE_DRIVE');
+      })).toThrow();
     });
 
     it('rejects path traversal, relative paths, system paths, invalid times, and out-of-bounds retention', () => {

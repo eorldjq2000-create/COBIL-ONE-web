@@ -45,7 +45,7 @@ export type JournalInput = z.infer<typeof journalSchema>;
 export type JournalLine = z.infer<typeof lineSchema>;
 export type FinanceContext = Pick<RouteContext, 'client' | 'companyId' | 'branchId' | 'memberId' | 'idempotencyKey'>;
 export type JournalSource = { type: 'SHIPMENT' | 'PAYROLL' | 'COSTING' | 'DEPRECIATION' |
-  'ASSET_DISPOSAL' | 'IMPORT' | 'PERIOD_CLOSE' | 'BANK' | 'EXPENSE'; id: string; key: string };
+  'ASSET_DISPOSAL' | 'IMPORT' | 'PERIOD_CLOSE' | 'BANK' | 'EXPENSE' | 'GOODS_RECEIPT' | 'SALES_RETURN'; id: string; key: string };
 
 export function reject(code: string, status = 409): never {
   throw new HttpError(status, code, '요청한 회계 작업을 처리할 수 없습니다');

@@ -2,11 +2,10 @@ import { lstat } from 'node:fs/promises';
 import { join, parse, resolve } from 'node:path';
 import { z } from 'zod';
 
-export const BACKUP_TARGET_TYPES = ['LOCAL_DIR', 'EXTERNAL_DRIVE', 'NAS', 'GOOGLE_DRIVE'] as const;
+export const BACKUP_TARGET_TYPES = ['LOCAL_DIR', 'EXTERNAL_DRIVE', 'NAS'] as const;
 export type BackupTargetType = (typeof BACKUP_TARGET_TYPES)[number];
 
 const SCHEDULE_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DRIVE_FOLDER_ID_RE = /^[a-zA-Z0-9_-]{5,128}$/;
 const WINDOWS_ABS_RE = /^[a-zA-Z]:[\\/]/;
 const UNC_PATH_RE = /^\\\\[^\\/?*:|"<>]+\\[^\\/?*:|"<>]+/;
 
@@ -18,7 +17,7 @@ const BLOCKED_SYSTEM_PREFIXES = [
 export const localBackupSettingsSchema = z.object({
   target_type: z.enum(BACKUP_TARGET_TYPES).default('LOCAL_DIR'),
   directory_path: z.string().trim().min(1).max(500).nullable().optional(),
-  google_drive_folder_id: z.string().trim().regex(DRIVE_FOLDER_ID_RE, '올바른 Google Drive 폴더 ID 형식이 아닙니다').nullable().optional(),
+  google_drive_folder_id: z.string().trim().max(128).nullable().optional(),
   schedule_time: z.string().regex(SCHEDULE_TIME_RE, 'HH:MM 형식이어야 합니다').default('03:00'),
   retention_days: z.number().int().min(1).max(3650).default(30),
   enabled: z.boolean().default(true),
@@ -72,13 +71,6 @@ export function validateBackupDirectoryPath(rawPath: string, targetType: BackupT
 
 export function validateLocalBackupSettings(raw: unknown): LocalBackupSettings {
   const parsed = localBackupSettingsSchema.parse(raw);
-  if (parsed.target_type === 'GOOGLE_DRIVE') {
-    if (parsed.enabled && !parsed.google_drive_folder_id) {
-      throw new Error('Google Drive target requires a folder ID');
-    }
-    return { ...parsed, directory_path: null };
-  }
-
   if (!parsed.directory_path) {
     if (parsed.enabled) {
       throw new Error('Directory path is required for local, external drive, or NAS backup target');
@@ -121,7 +113,7 @@ export async function assertSafeBackupDirectory(dirPath: string): Promise<string
 
 export async function verifyBackupTargetSafety(raw: unknown): Promise<LocalBackupSettings> {
   const validated = validateLocalBackupSettings(raw);
-  if (validated.target_type !== 'GOOGLE_DRIVE' && validated.directory_path) {
+  if (validated.directory_path) {
     await assertSafeBackupDirectory(validated.directory_path);
   }
   return validated;

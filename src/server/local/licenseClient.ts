@@ -49,6 +49,7 @@ const PUBLIC_MESSAGES: Record<string, string> = {
 };
 
 export function computeDaysRemaining(expiresAtMs: number, nowMs: number): number {
+  if (!Number.isFinite(expiresAtMs) || !Number.isFinite(nowMs)) return -1;
   const diff = expiresAtMs - nowMs;
   return diff >= 0 ? Math.ceil(diff / DAY_MS) : Math.floor(diff / DAY_MS);
 }
@@ -96,9 +97,8 @@ export async function verifyOfflineTicketToken(token: string, nowMs = Date.now()
       typeof payload.sub !== 'string' || typeof payload.session_version !== 'number' ||
       typeof payload.device_fingerprint !== 'string' || typeof payload.license_expires_at !== 'string' ||
       (payload.plan !== 'TRIAL_14D' && payload.plan !== 'LICENSE_3Y')
-    ) {
-      throw new LicenseClientError('INVALID_TOKEN', 401, PUBLIC_MESSAGES.INVALID_TOKEN);
-    }
+    ) { throw new LicenseClientError('INVALID_TOKEN', 401, PUBLIC_MESSAGES.INVALID_TOKEN); }
+    if (typeof payload.iat === 'number' && payload.iat * 1000 - nowMs > 300_000) throw new LicenseClientError('CLOCK_ROLLBACK', 403, 'PC 시간이 올바르지 않습니다. 시스템 날짜와 시간을 확인해 주세요');
     return {
       sub: payload.sub, session_version: payload.session_version, device_fingerprint: payload.device_fingerprint,
       license_expires_at: payload.license_expires_at, plan: payload.plan,
@@ -129,9 +129,10 @@ export async function getLicenseStatus(params: {
       });
       const json = (await res.json().catch(() => null)) as Record<string, any> | null;
       if (res.ok && json?.ok && json.data) {
-        const expMs = Number(json.data.licenseExpiresAt);
-        const daysRemaining = computeDaysRemaining(expMs, nowMs);
-        const readOnly = expMs <= nowMs;
+        const r = json.data.licenseExpiresAt;
+        const expMs = typeof r === 'number' || /^\d+$/.test(String(r ?? '')) ? Number(r) : Date.parse(String(r ?? ''));
+        if (!Number.isFinite(expMs)) throw new LicenseClientError('INVALID_TOKEN', 502, PUBLIC_MESSAGES.INVALID_TOKEN);
+        const daysRemaining = computeDaysRemaining(expMs, nowMs), readOnly = expMs <= nowMs;
         return {
           active: !readOnly, valid: true, source: 'ONLINE',
           user_id: typeof json.data['userId'] === 'string' ? json.data['userId'] : undefined,

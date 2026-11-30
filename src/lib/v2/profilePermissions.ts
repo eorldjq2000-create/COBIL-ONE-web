@@ -24,11 +24,13 @@ const resources: Record<Exclude<keyof UserPermissions, 'allowedBranches'>, reado
   canManageWarehouse: ['warehouse', 'stock_location'], canViewWarehouse: ['warehouse', 'stock_location'],
   receiveStockAlerts: ['stock_balance', 'stock_movement'], canManageSettings: ['company_setting'],
   canManageEmployeeId: ['employee'],
+  canUnlockLicenseSeat: ['license'], canManageLicenseSeats: ['license'],
+  canEditRankPermissions: ['permission'], canUnlockMonthClose: ['period_close'],
 };
 const writeKeys = new Set<keyof UserPermissions>([
   'canApproveOrders', 'canWriteFinance', 'canWriteSales', 'canWritePurchase', 'canWriteLogistics',
   'canWriteProduction', 'canWriteHR', 'canManagePermissions', 'canManageWarehouse', 'canManageSettings',
-  'canManageEmployeeId',
+  'canManageEmployeeId', 'canUnlockLicenseSeat', 'canManageLicenseSeats', 'canUnlockMonthClose',
 ]);
 const wideKeys = new Set<keyof UserPermissions>(['canViewAllBranches', 'canViewAllBranchFinance', 'canViewAllPayroll']);
 
@@ -45,7 +47,7 @@ export function summarizeGrants(
   for (const key of Object.keys(resources) as (keyof typeof resources)[]) {
     const targetGrants = wideKeys.has(key) ? companyWideGrants.filter(grant => grant.scope === 'COMPANY') : grants;
     const actions = key === 'canApproveOrders' ? ['approve']
-      : key === 'canManagePermissions' ? ['admin']
+      : key === 'canManagePermissions' || key === 'canEditRankPermissions' ? ['admin']
       : writeKeys.has(key) ? ['update'] : ['read'];
     result[key] = resources[key].some(resource => actions.some(action => hasProfileGrant(targetGrants, action, resource)));
   }

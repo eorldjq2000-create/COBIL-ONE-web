@@ -60,7 +60,8 @@ export async function checkForUpdate({
   if (!isAllowedUpdateUrl(manifestUrl)) throw new Error(`Unsafe manifest URL protocol: ${manifestUrl}`);
   const res = await fetchImpl(manifestUrl, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`Manifest request failed with status ${res.status}`);
-  const manifest = await res.json();
+  const raw = await res.json();
+  const manifest = raw?.ok === true && raw.data && typeof raw.data === 'object' ? raw.data : raw;
   if (!manifest || typeof manifest.version !== 'string') throw new Error('Invalid update manifest payload');
   return { updateAvailable: compareSemver(manifest.version, currentVersion) > 0, currentVersion, latestVersion: manifest.version, manifest };
 }
@@ -108,7 +109,8 @@ export async function performUpdate({
 } = {}) {
   const check = await checkForUpdate({ currentVersion, licenseServerUrl, fetchImpl });
   if (!check.updateAvailable) return { updated: false, ...check };
-  const { url, sha256, version } = check.manifest;
+  const { sha256, version } = check.manifest;
+  const url = check.manifest.url || check.manifest.downloadUrl;
   if (!url || !sha256) throw new Error('Update manifest missing url or sha256');
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cobil-update-'));
