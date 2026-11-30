@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import type { QmsSpec, QmsSpecItem, QmsInspectionType, QmsAqlLevel, QmsAqlValue } from "@/lib/qms/qmsSpecTypes";
 import ModalPortal from "@/components/common/ModalPortal";
 import { QmsSpecItemsEditor } from "./QmsSpecItemsEditor";
+import { useV2SelectOptions } from "./useQmsModalOptions";
 
 interface QmsSpecEditorModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ interface QmsSpecEditorModalProps {
 export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpecEditorModalProps) {
   const { t } = useLanguage();
   const isNewVersion = Boolean(baseSpec?.id);
+  const catalogItems = useV2SelectOptions(isOpen, "/api/v2/r/items?limit=200");
 
   const [itemKey, setItemKey] = useState(baseSpec?.item_key || "");
   const [itemId, setItemId] = useState((baseSpec as any)?.item_id || baseSpec?.item_key || "");
@@ -83,15 +85,20 @@ export function QmsSpecEditorModal({ isOpen, onClose, baseSpec, onSave }: QmsSpe
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block font-semibold mb-1 text-neutral-600 dark:text-neutral-300">{t("품목 ID *")}</label>
-                <input
-                  type="text"
+                <label className="block font-semibold mb-1 text-neutral-600 dark:text-neutral-300">{t("품목 선택 *")}</label>
+                <select
                   value={itemId}
-                  onChange={(e) => setItemId(e.target.value)}
                   disabled={isNewVersion}
+                  onChange={(e) => {
+                    const picked = catalogItems.find((it) => it.id === e.target.value);
+                    setItemId(e.target.value);
+                    if (picked) { setItemKey(picked.sku || picked.code || picked.id); setItemName(picked.name || ""); }
+                  }}
                   className="w-full px-3 py-2 border rounded-lg dark:bg-neutral-700 dark:border-neutral-600 disabled:opacity-60"
-                  placeholder="item-uuid"
-                />
+                >
+                  <option value="">{catalogItems.length ? t("품목을 선택하세요") : t("등록된 품목 없음")}</option>
+                  {catalogItems.map((it) => <option key={it.id} value={it.id}>{`${it.sku || it.code || it.id.slice(0, 8)} - ${it.name || ""}`}</option>)}
+                </select>
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-neutral-600 dark:text-neutral-300">{t("품목 식별키 (SKU/품번) *")}</label>

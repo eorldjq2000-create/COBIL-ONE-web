@@ -4,6 +4,7 @@ import React from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from "@/components/common/ModalPortal";
+import { useV2SelectOptions } from "./useQmsModalOptions";
 
 interface QmsInspectionModalProps {
   isOpen: boolean;
@@ -32,6 +33,10 @@ export function QmsInspectionModal({
   onSubmit,
 }: QmsInspectionModalProps) {
   const { t } = useLanguage();
+  const specs = useV2SelectOptions(isOpen, "/api/v2/r/quality-specs?limit=100");
+  const receipts = useV2SelectOptions(isOpen, "/api/v2/r/goods-receipts?limit=100");
+  const prodOrders = useV2SelectOptions(isOpen, "/api/v2/r/production-orders?limit=100");
+  const sources = inspForm.inspection_type === "IN_PROCESS" ? prodOrders : receipts;
 
   if (!isOpen) return null;
 
@@ -64,30 +69,28 @@ export function QmsInspectionModal({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
-                {t("기준서 ID *")}
-              </label>
-              <input
-                type="text"
+              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">{t("기준서 선택 *")}</label>
+              <select
                 required
                 value={inspForm.quality_spec_id || ""}
                 onChange={(e) => setInspForm((prev: any) => ({ ...prev, quality_spec_id: e.target.value }))}
-                placeholder="spec-uuid"
                 className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700"
-              />
+              >
+                <option value="">{specs.length ? t("기준서 선택") : t("등록된 기준서 없음")}</option>
+                {specs.map((s) => <option key={s.id} value={s.id}>{s.code || (s.revision ? `Rev ${s.revision}` : s.id.slice(0, 8))}</option>)}
+              </select>
             </div>
             <div>
-              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
-                {t("출처 대상 ID *")}
-              </label>
-              <input
-                type="text"
+              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">{t("출처 대상 *")}</label>
+              <select
                 required
                 value={inspForm.source_id || ""}
                 onChange={(e) => setInspForm((prev: any) => ({ ...prev, source_id: e.target.value }))}
-                placeholder="source-uuid"
                 className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700"
-              />
+              >
+                <option value="">{sources.length ? t("출처 선택") : t("대상 문서 없음")}</option>
+                {sources.map((s) => <option key={s.id} value={s.id}>{s.document_no || s.order_no || s.code || s.id.slice(0, 8)}</option>)}
+              </select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">

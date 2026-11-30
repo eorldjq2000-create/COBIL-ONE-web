@@ -28,11 +28,12 @@ export interface SalesReturnHistoryEntry {
 
 export interface SubmitSalesReturnPayload {
   shipmentId: string;
+  sales_order_id?: string;
   reason_code: string;
   memo?: string;
   restock: boolean;
   returned_at?: string;
-  items: Array<{ item_id: string; qty: number }>;
+  items: Array<{ item_id: string; sales_order_line_id?: string; qty: number }>;
 }
 
 export interface SubmitSalesReturnResponse {
@@ -76,15 +77,31 @@ export function useSubmitSalesReturn() {
       idempotencyKey?: string;
       payload: SubmitSalesReturnPayload;
     }): Promise<SubmitSalesReturnResponse> => {
+      let salesOrderId = params.payload.sales_order_id;
+      if (!salesOrderId) {
+        const ship = await v2Fetch<{ sales_order_id?: string }>(`/api/v2/r/shipments/${encodeURIComponent(params.payload.shipmentId)}`);
+        salesOrderId = ship?.sales_order_id;
+      }
+      if (!salesOrderId) throw new Error('출하 건의 수주 ID를 찾을 수 없습니다.');
+      const needsLineLookup = (params.payload.items || []).some((it) => !it.sales_order_line_id);
+      const lineMap = new Map<string, string>();
+      if (needsLineLookup) {
+        const sLines = await v2Fetch<{ rows?: Array<{ item_id?: string; sales_order_line_id?: string }> }>(
+          `/api/v2/r/shipment-lines?shipment_id=${encodeURIComponent(params.payload.shipmentId)}&limit=200`
+        );
+        for (const r of sLines?.rows ?? []) {
+          if (r.item_id && r.sales_order_line_id && !lineMap.has(r.item_id)) lineMap.set(r.item_id, r.sales_order_line_id);
+        }
+      }
       const lines = (params.payload.items || []).map((it) => ({
-        sales_order_line_id: it.item_id,
+        sales_order_line_id: it.sales_order_line_id || lineMap.get(it.item_id) || it.item_id,
         quantity: Number(it.qty) || 1,
         reason: params.payload.reason_code || 'RETURN',
       }));
       const path = '/api/v2/sales/returns';
       const method = 'POST';
       const body = JSON.stringify({
-        sales_order_id: params.payload.shipmentId,
+        sales_order_id: salesOrderId,
         requested_on: params.payload.returned_at || new Date().toISOString().slice(0, 10),
         lines,
       });

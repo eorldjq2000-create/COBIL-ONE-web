@@ -2,6 +2,7 @@ import { z } from "zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { db } from "@/lib/firebase"
 import { isLocalInstallMode } from "@/lib/local/localMode"
+import { v2Fetch } from "@/lib/v2/client"
 import { HQ_BRANCH_UID, COMMON_BRANCH, normalizeBranchValue } from "@/lib/branch/branchScope"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
 import { warehouseQueryKeys } from "./warehouseQueryKeys"
@@ -36,11 +37,16 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
 
   const createListMutation = useMutation({
     mutationFn: async (payload: { company_code: string, list_name: string, branch_id?: string | null, branch_uid?: string | null, capacity_pallets?: number | null, appUser?: any }) => {
-      if (isLocalInstallMode() || !db) throw new Error("로컬 모드에서는 지원되지 않는 구형 창고 작업입니다.")
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
         throw new Error(parseResult.error.issues[0].message)
+      }
+      if (isLocalInstallMode() || !db) {
+        return v2Fetch('/api/v2/r/warehouses', {
+          method: 'POST',
+          body: JSON.stringify({ code: `WH-${Date.now().toString(36).toUpperCase()}`, name: parseResult.data.list_name, warehouse_type: 'GENERAL' }),
+        })
       }
 
       const currentUser = payload.appUser ?? appUser
@@ -187,9 +193,5 @@ export function useWarehouseMutations(company_code: string | undefined, appUser?
     }
   })
 
-  return {
-    createListMutation,
-    updateListMutation,
-    deleteListMutation
-  }
+  return { createListMutation, updateListMutation, deleteListMutation }
 }

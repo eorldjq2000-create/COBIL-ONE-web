@@ -103,25 +103,23 @@ export function useFixedAssets() {
     month: string, onProgress?: (info: { processed: number; remaining: number; skippedCount: number }) => void
   ): Promise<DepreciationRunResult> => {
     if (submitting) return { success: false, totalProcessed: 0, skipped: [], error: '이미 처리 중입니다.' };
+    const validAssets = assets.filter((a) => typeof a?.id === 'string' && a.id.trim().length > 0);
+    if (validAssets.length === 0) return { success: true, totalProcessed: 0, skipped: [] };
     setSubmitting(true);
     let totalProcessed = 0;
     const allSkipped: SkippedDepreciationItem[] = [];
     try {
-      let remaining = 1;
-      while (remaining > 0) {
+      for (let i = 0; i < validAssets.length; i++) {
         const res = await v2AuthFetch('/api/v2/engines/depreciation/run', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-          body: JSON.stringify({ month, fixed_asset_id: '00000000-0000-0000-0000-000000000000' }),
+          body: JSON.stringify({ month, fixed_asset_id: validAssets[i].id }),
         });
         const data = await res.json();
         if (!res.ok) return { success: false, totalProcessed, skipped: allSkipped, error: data.error || '감가상각 실행 실패' };
-        const processed = Number(data.processed || 0);
-        remaining = Number(data.remaining || 0);
-        totalProcessed += processed;
+        totalProcessed += Number(data.processed || 0);
         if (Array.isArray(data.skipped)) allSkipped.push(...data.skipped);
-        onProgress?.({ processed: totalProcessed, remaining, skippedCount: allSkipped.length });
-        if (processed === 0 && remaining > 0) break;
+        onProgress?.({ processed: totalProcessed, remaining: validAssets.length - i - 1, skippedCount: allSkipped.length });
       }
       await fetchAssets();
       return { success: true, totalProcessed, skipped: allSkipped };
@@ -130,7 +128,7 @@ export function useFixedAssets() {
     } finally {
       setSubmitting(false);
     }
-  }, [submitting, fetchAssets]);
+  }, [submitting, assets, fetchAssets]);
 
   return { assets, loading, submitting, error, fetchAssets, createAsset, disposeAsset, runDepreciation };
 }

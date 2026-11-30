@@ -8,6 +8,8 @@ export interface BranchItem {
   lng?: number;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const DEFAULT_BRANCH: BranchItem = {
   id: 'head',
   name: '본사 (Main Office)',
@@ -24,15 +26,14 @@ export function useClockInGps(company_code?: string, userUid?: string) {
     if (!company_code) return;
     let active = true;
 
-    fetch('/api/companies/branches')
-      .then((res) => (res.ok ? res.json() : null))
+    v2Fetch<{ profile?: { branches?: Array<{ id: string; name: string; lat?: number; lng?: number }> } }>('/api/v2/me')
       .then((data) => {
         if (!active || !data) return;
-        const list = Array.isArray(data.branches) ? data.branches : [];
+        const list = Array.isArray(data.profile?.branches) ? data.profile.branches : [];
         if (list.length > 0) {
           setBranches(
-            list.map((b: any) => ({
-              id: b.id || b.name,
+            list.map((b) => ({
+              id: b.id,
               name: b.name || b.id,
               lat: b.lat ?? DEFAULT_BRANCH.lat,
               lng: b.lng ?? DEFAULT_BRANCH.lng,
@@ -59,7 +60,7 @@ export function useClockInGps(company_code?: string, userUid?: string) {
         await v2Fetch('/api/v2/hr/me/attendance', {
           method: 'POST',
           companyId: company_code,
-          branchId: selectedBranchId || null,
+          branchId: selectedBranchId && UUID_RE.test(selectedBranchId) ? selectedBranchId : null,
           headers: {
             'Idempotency-Key': currentKey,
           },

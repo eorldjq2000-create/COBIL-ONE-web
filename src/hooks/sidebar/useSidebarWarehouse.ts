@@ -9,6 +9,8 @@ import { useWarehouseMutations, ListSchema } from "./useWarehouseMutations"
 import { sortWarehouseLists } from "@/lib/warehouse/warehouseSort"
 import { isHqBranch } from "@/lib/branch/isHqBranch"
 import { subscribeScoped, getClientBranchScope } from "@/lib/branch/clientScope"
+import { isLocalInstallMode } from "@/lib/local/localMode"
+import { v2Fetch } from "@/lib/v2/client"
 
 export { warehouseQueryKeys, ListSchema }
 
@@ -20,8 +22,23 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
 
   // Real-time listener for lists
   useEffect(() => {
-    if (!db || !appUser?.company_code) return
+    if (!appUser?.company_code) return
     const company_code = appUser.company_code
+    if (isLocalInstallMode() || !db) {
+      let active = true
+      v2Fetch<{ rows?: Array<Record<string, any>> }>('/api/v2/r/warehouses?limit=200')
+        .then((res) => {
+          if (!active) return
+          const mapped = (res?.rows ?? []).map((w) => ({
+            list_id: w.id, ...w, branch_id: w.branch_id || '공통', list_name: w.name || w.code || w.id,
+          }))
+          const sorted = sortWarehouseLists(mapped)
+          setLists(sorted)
+          queryClient.setQueryData(warehouseQueryKeys.list(company_code), sorted)
+        })
+        .catch(() => { if (active) setLists([]) })
+      return () => { active = false }
+    }
 
     const listsQuery = query(
       collection(db, "Companies", company_code, "Inventory_Lists"), 

@@ -4,6 +4,7 @@ import React from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModalPortal from "@/components/common/ModalPortal";
+import { useV2SelectOptions } from "./useQmsModalOptions";
 
 interface QmsHoldModalProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ export function QmsHoldModal({
   onSubmit,
 }: QmsHoldModalProps) {
   const { t } = useLanguage();
+  const lots = useV2SelectOptions(isOpen, "/api/v2/r/inventory-lots?limit=100");
 
   if (!isOpen) return null;
 
@@ -43,16 +45,17 @@ export function QmsHoldModal({
         <form onSubmit={onSubmit} className="space-y-3 text-xs">
           <div>
             <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
-              {t("격리 대상 LOT 번호 / ID *")}
+              {t("격리 대상 LOT *")}
             </label>
-            <input
-              type="text"
+            <select
               required
               value={holdForm.lot_id}
               onChange={(e) => setHoldForm((prev: any) => ({ ...prev, lot_id: e.target.value }))}
-              placeholder="LOT-2026-001"
               className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700 font-mono"
-            />
+            >
+              <option value="">{lots.length ? t("LOT를 선택하세요") : t("등록된 LOT가 없습니다")}</option>
+              {lots.map((l) => <option key={l.id} value={l.id}>{l.lot_no || l.id.slice(0, 8)}</option>)}
+            </select>
           </div>
           <div>
             <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
