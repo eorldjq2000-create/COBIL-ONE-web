@@ -11,6 +11,7 @@ export const profileSettingsSchema = z.object({
   stamp_url: z.string().nullable().optional(),
   companyDefaultWriteRank: z.number().int().nonnegative().nullable().optional(),
   rankPermissionMatrix: z.record(z.string(), z.record(z.string(), z.boolean())).nullable().optional(),
+  autoJournalAsDraft: z.boolean().optional(),
 });
 
 export const subscriptionSchema = z.object({

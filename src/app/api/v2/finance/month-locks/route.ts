@@ -22,5 +22,5 @@ export const POST = financeRoute({
   schema: monthLockWriteSchema,
   requireMfa: true,
   successStatus: 200,
-  handler: ctx => setMonthLock(ctx.client, ctx.companyId, ctx.memberId, ctx.input.month, ctx.input.locked),
+  handler: ctx => setMonthLock(ctx.client, ctx.companyId, ctx.memberId, ctx.input.month, ctx.input.locked, ctx.input.reason),
 });

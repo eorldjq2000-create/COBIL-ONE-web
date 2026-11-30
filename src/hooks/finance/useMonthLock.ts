@@ -59,13 +59,13 @@ export function useMonthLock(initialMonth?: string) {
     }
   }, [month, company_code]);
 
-  const setMonthLock = useCallback(async (targetMonth: string, locked: boolean) => {
+  const setMonthLock = useCallback(async (targetMonth: string, locked: boolean, reason?: string) => {
     setLoading(true);
     setError(null);
     try {
       const data = await v2Fetch<MonthLockStatus>('/api/v2/finance/month-locks', {
         method: 'POST',
-        body: JSON.stringify({ month: targetMonth, locked }),
+        body: JSON.stringify(reason ? { month: targetMonth, locked, reason } : { month: targetMonth, locked }),
         companyId: company_code,
       });
       setLockStatus({

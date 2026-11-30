@@ -22,6 +22,10 @@ export const MODULES: readonly PermissionModuleItem[] = [
   { key: "canWriteProduction", label: "생산/MES 쓰기",       kind: "write" },
   { key: "canManageWarehouse", label: "창고/재고 관리",       kind: "write" },
   { key: "canApproveOrders",   label: "결재 승인",           kind: "write" },
+  { key: "canUnlockLicenseSeat", label: "라이선스 잠김 해제", kind: "write" },
+  { key: "canManageLicenseSeats", label: "라이선스 추가·삭제", kind: "write" },
+  { key: "canEditRankPermissions", label: "직급 권한 수정",   kind: "write" },
+  { key: "canUnlockMonthClose", label: "월 마감 해제",       kind: "write" },
   // 보기 7개
   { key: "canViewFinance",     label: "재무/회계 보기",       kind: "view", pairWriteKey: "canWriteFinance" },
   { key: "canViewHR",          label: "인사/근태 보기",       kind: "view" },
@@ -72,7 +76,7 @@ export function useRankPermissionMatrix() {
     if (!companyCode) return;
     setIsLoading(true);
     try {
-      const res = await apiFetch("/api/settings/rank-permissions");
+      const res = await apiFetch("/api/v2/settings/rank-permissions");
       if (!res.ok) throw new Error("fetch failed");
       const data = await res.json();
       const currentMatrix: MatrixType = data.matrix ?? {};
@@ -156,7 +160,7 @@ export function useRankPermissionMatrix() {
         computedMatrix[rank] = rowPermissions as any;
       });
 
-      const res = await apiFetch("/api/settings/rank-permissions", {
+      const res = await apiFetch("/api/v2/settings/rank-permissions", {
         method: "PUT",
         body: JSON.stringify({ matrix: computedMatrix }),
       });

@@ -32,6 +32,10 @@ export interface UserPermissions {
   receiveStockAlerts?: boolean;
   canManageSettings?: boolean;
   canManageEmployeeId?: boolean;
+  canUnlockLicenseSeat?: boolean;
+  canManageLicenseSeats?: boolean;
+  canEditRankPermissions?: boolean;
+  canUnlockMonthClose?: boolean;
   allowedBranches?: string[] | null;
 }
 

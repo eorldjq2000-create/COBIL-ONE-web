@@ -33,25 +33,32 @@ export function verifyLocalPassword(password: string, storedHash: string): boole
   return timingSafeEqual(expected, actual);
 }
 
+/** Generates a 16-character offline recovery code (`XXXX-XXXX-XXXX-XXXX`). */
+export function generateRecoveryCode(): string {
+  const hex = randomBytes(8).toString('hex').toUpperCase();
+  return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}`;
+}
+
 /** Issues an HS256 JWT access token for local standalone desktop authentication. */
-export async function signLocalAccessToken(account: {
-  id: string;
-  email: string;
-}): Promise<{ token: string; expiresAt: number; expiresIn: number }> {
+export async function signLocalAccessToken(
+  account: { id: string; email: string },
+  options?: { aal?: 'aal1' | 'aal2'; jti?: string },
+): Promise<{ token: string; expiresAt: number; expiresIn: number }> {
   const nowSec = Math.floor(Date.now() / 1000);
   const expiresAt = nowSec + LOCAL_TTL_SECONDS;
-  const token = await new jose.SignJWT({
+  const builder = new jose.SignJWT({
     email: account.email,
     role: 'authenticated',
-    aal: 'aal2',
+    aal: options?.aal ?? 'aal2',
   })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(account.id)
     .setIssuer(LOCAL_ISSUER)
     .setAudience(LOCAL_AUDIENCE)
     .setIssuedAt(nowSec)
-    .setExpirationTime(expiresAt)
-    .sign(getSessionSecretBytes());
+    .setExpirationTime(expiresAt);
+  if (options?.jti) builder.setJti(options.jti);
+  const token = await builder.sign(getSessionSecretBytes());
   return { token, expiresAt, expiresIn: LOCAL_TTL_SECONDS };
 }
 
