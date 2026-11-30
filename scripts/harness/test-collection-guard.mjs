@@ -12,6 +12,7 @@ export const VITEST_CONFIGS = [
   'vitest.rules.config.mts', 'vitest.storage-rules.config.mts', 'vitest.lot-emu.config.mts',
   'vitest.ratelimit-emu.config.mts', 'apps/admin/vitest.config.mts',
   'apps/admin/vitest.auth-ui.config.mts', 'tests/shell/vitest.config.mts',
+  'apps/license-server/vitest.config.mts',
 ];
 export const PLAYWRIGHT_CONFIG = 'playwright.config.ts';
 

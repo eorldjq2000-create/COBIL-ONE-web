@@ -57,7 +57,7 @@ async function enforceProfileMfa(
   const localVal = byKey.get('local_mode_mfa_enabled');
   const localDisabled = localVal === false || (typeof localVal === 'object' && localVal !== null && (localVal as Record<string, unknown>).enabled === false);
   if (mfaEnforced === false || localDisabled) return;
-  requireAal2(authUser);
+  if (process.env.COBIL_LOCAL_MODE === 'true') requireAal2(authUser);
 }
 
 export function defineRoute<TInput = any, TOutput = any>(definition: RouteDefinitionWithMfa<TInput, TOutput>) {

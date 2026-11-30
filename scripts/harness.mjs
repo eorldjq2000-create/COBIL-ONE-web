@@ -91,10 +91,13 @@ export async function runGate(gate, totalCount) {
   }
 
   return new Promise((resolve) => {
+    const heapEnv = HEAVY_GATE_NAMES.has(gate.name)
+      ? { NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=4096'].filter(Boolean).join(' ') }
+      : {};
     const child = spawn(gate.cmd, {
       cwd: rootDir,
       shell: true,
-      env: gate.env ? { ...process.env, ...gate.env } : process.env,
+      env: (gate.env || HEAVY_GATE_NAMES.has(gate.name)) ? { ...process.env, ...heapEnv, ...(gate.env || {}) } : process.env,
     });
 
     let stdout = '';

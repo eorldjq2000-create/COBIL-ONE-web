@@ -22,7 +22,7 @@ function commandSpec(binary: string, override?: string) {
 async function execute<T>(binary: string, override: string | undefined, databaseUrl: string,
   args: string[], consume: (child: ChildProcessWithoutNullStreams) => Promise<T>): Promise<T> {
   const spec = commandSpec(binary, override);
-  const child = spawn(spec.command, [...spec.args, ...args], {
+  const child = spawn(/*turbopackIgnore: true*/ spec.command, [...spec.args, ...args], {
     env: pgEnvironment(databaseUrl), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });
   // stderr may contain row data and credentials; drain without retaining or logging it.

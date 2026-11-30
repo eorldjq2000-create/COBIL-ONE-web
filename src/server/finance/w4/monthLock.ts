@@ -33,7 +33,7 @@ export async function getMonthLock(
     [companyId, month]
   );
   if (res.rows.length === 0) {
-    return { month, locked: false, locked_at: null, locked_by: null, unlock_reason: null };
+    return { month, locked: false, locked_at: null, locked_by: null };
   }
   const row = res.rows[0];
   const lockedAt = row.locked_at
@@ -44,7 +44,7 @@ export async function getMonthLock(
     locked: Boolean(row.is_locked),
     locked_at: lockedAt,
     locked_by: row.locked_by ?? null,
-    unlock_reason: row.is_locked ? null : (row.cancel_reason ?? null),
+    ...(row.cancel_reason && !row.is_locked ? { unlock_reason: row.cancel_reason } : {}),
   };
 }
 
