@@ -62,32 +62,36 @@ export function useBudgetControl() {
     setMonth(newYear === currentKstYear ? currentKstMonth : `${newYear}-12`);
   }, [currentKstYear, currentKstMonth]);
 
+  const emptySummary = (y: string, m: string): BudgetSummaryData => ({
+    year: y, month: m, scope: 'ALL', can_write: true, controlled_accounts: [], lines: [],
+    unassigned: null, post_review_count: 0, totals: { total_allocated: 0, actual: 0, pending: 0, rate: null },
+  });
+
   const fetchBudget = useCallback(async (targetYear?: string, targetMonth?: string) => {
     if (!appUser?.company_code) return;
     const y = targetYear || year, m = targetMonth || month;
-    setIsLoading(true);
-    setError(null);
+    setIsLoading(true); setError(null);
     try {
-      const res = await v2AuthFetch(`/api/v2/engines/budget?year=${encodeURIComponent(y)}&month=${encodeURIComponent(m)}`, {
-        headers: { 'x-company-id': appUser.company_code },
-      });
+      const hdrs = { 'x-company-id': appUser.company_code };
+      const listRes = await v2AuthFetch('/api/v2/r/budgets?limit=50', { headers: hdrs });
       if (!activeRef.current) return;
-      if (res.status === 403) {
-        setIsForbidden(true); setData(null); setIsLoading(false); return;
-      }
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || 'Failed to fetch budget');
-      }
-      const json: BudgetSummaryData = await res.json();
+      if (listRes.status === 403) { setIsForbidden(true); setData(null); return; }
+      const listJson = listRes.ok ? await listRes.json().catch(() => null) : null;
+      const rows: Array<{ id?: string }> = Array.isArray(listJson) ? listJson : (listJson?.rows ?? []);
+      const firstId = rows.find((r) => typeof r?.id === 'string' && r.id)?.id;
+      if (!firstId) { setIsForbidden(false); setData(emptySummary(y, m)); return; }
+      const periodNo = Math.max(1, Math.min(12, Number(m.split('-')[1]) || 1));
+      const res = await v2AuthFetch(`/api/v2/engines/budget?budget_id=${encodeURIComponent(firstId)}&period_no=${periodNo}`, { headers: hdrs });
       if (!activeRef.current) return;
-      setIsForbidden(false); setData(json);
+      if (res.status === 403) { setIsForbidden(true); setData(null); return; }
+      if (!res.ok) { const errJson = await res.json().catch(() => ({})); throw new Error(errJson.error?.message || errJson.error || 'Failed to fetch budget'); }
+      const json = await res.json();
+      if (!activeRef.current) return;
+      setIsForbidden(false);
+      setData(Array.isArray(json?.lines) ? json : { ...emptySummary(y, m), ...json });
     } catch (err: any) {
-      if (!activeRef.current) return;
-      setError(err.message || 'Error');
-    } finally {
-      if (activeRef.current) setIsLoading(false);
-    }
+      if (activeRef.current) setError(err.message || 'Error');
+    } finally { if (activeRef.current) setIsLoading(false); }
   }, [appUser?.company_code, year, month]);
 
   const fetchPolicy = useCallback(async () => {

@@ -175,4 +175,32 @@ describe('apiClient', () => {
     const calledHeaders = fetchMock.mock.calls[0][1].headers;
     expect(calledHeaders['x-company-id']).toBeUndefined();
   });
+
+  it('K2-1: v2 쓰기 요청(POST)에 Idempotency-Key 를 자동 첨부한다', async () => {
+    setupAuth();
+    await apiFetch('/api/v2/me/license', { method: 'POST', body: JSON.stringify({ action: 'ACTIVATE' }) });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const calledHeaders = fetchMock.mock.calls[0][1].headers;
+    expect(typeof calledHeaders['Idempotency-Key']).toBe('string');
+    expect(calledHeaders['Idempotency-Key'].length).toBeGreaterThan(0);
+  });
+
+  it('K2-2: 호출자가 명시한 Idempotency-Key 는 덮어쓰지 않는다', async () => {
+    setupAuth();
+    await apiFetch('/api/v2/me/license', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': 'caller-fixed-key' },
+      body: JSON.stringify({ action: 'ACTIVATE' }),
+    });
+    const calledHeaders = fetchMock.mock.calls[0][1].headers;
+    expect(calledHeaders['Idempotency-Key']).toBe('caller-fixed-key');
+  });
+
+  it('K2-3: v2 GET 요청 및 레거시 POST 요청에는 Idempotency-Key 를 붙이지 않는다', async () => {
+    setupAuth();
+    await apiFetch('/api/v2/r/x');
+    await apiFetch('/api/legacy/x', { method: 'POST', body: '{}' });
+    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBeUndefined();
+  });
 });

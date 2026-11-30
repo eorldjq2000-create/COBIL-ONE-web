@@ -127,15 +127,11 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (items.some((item) => Number(item.qty) <= 0)) {
-      setErrorMessage("수량은 1개 이상이어야 합니다.");
-      return;
-    }
+    if (!selectedSupplierId) { setErrorMessage("공급사를 선택해주세요."); return; }
+    if (items.some((item) => Number(item.qty) <= 0)) { setErrorMessage("수량은 1개 이상이어야 합니다."); return; }
+    if (items.some((item) => !item.item_id?.trim())) { setErrorMessage("유효한 품목을 선택해주세요."); return; }
     setErrorMessage(null);
-    if (creditRiskResult && !creditRiskResult.isAllowed) {
-      alert(creditRiskResult.message);
-      return;
-    }
+    if (creditRiskResult && !creditRiskResult.isAllowed) { alert(creditRiskResult.message); return; }
     setSubmitting(true);
     let success = false;
     try {
@@ -143,29 +139,37 @@ export function usePurchaseOrderFormLogic({ suppliers, onCreate, onClose }: UseP
         const s = availableStaff.find((x) => x.id === uid);
         return { uid: s?.id || uid, name: s?.user_name || "이름 없음", rank: s?.rank || "사원", status: "PENDING" };
       });
-
-      const companyId = userCompanyId || userCompanyCode;
-      const bodyStr = JSON.stringify({
-        header: { supplier_id: selectedSupplierId, order_date: requestDate || new Date().toISOString().slice(0, 10), memo },
-        lines: items.map((item) => ({ item_id: item.item_id || item.sku_code || "ITEM-DEFAULT", quantity: item.qty, unit_price: item.unit_price })),
-      });
-      const method = "POST";
-      const path = "/api/v2/d/purchase-orders";
-      const sig = JSON.stringify([method, path, bodyStr]);
-      if (!idemRef.current || idemRef.current.sig !== sig) {
-        idemRef.current = { sig, key: crypto.randomUUID() };
-      }
-      const headers = { "Idempotency-Key": idemRef.current.key, ...(companyId ? { "x-company-id": companyId } : {}) };
-      await v2Fetch(path, { method, companyId: companyId || undefined, headers, body: bodyStr });
-      idemRef.current = null;
-      success = true;
-      setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
       if (onCreate) {
-        const legacySuccess = await onCreate(selectedSupplierId, requestDate, memo, items, approvalLine);
-        success = success || legacySuccess;
+        success = await onCreate(selectedSupplierId, requestDate, memo, items, approvalLine);
+        if (success) setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
+      } else {
+        const companyId = userCompanyId || userCompanyCode;
+        const orderDate = requestDate || new Date().toISOString().slice(0, 10);
+        const mappedLines = items.map((item) => {
+          const q = Number(item.qty || 0), p = Number(item.unit_price || 0);
+          const sAmt = Math.floor(q * p), tAmt = Math.floor(sAmt * 0.1);
+          return { item_id: item.item_id, quantity: q, unit_price: p, supply_amount_krw: sAmt, tax_amount_krw: tAmt };
+        });
+        const supply = mappedLines.reduce((acc, i) => acc + i.supply_amount_krw, 0);
+        const tax = mappedLines.reduce((acc, i) => acc + i.tax_amount_krw, 0);
+        const bodyStr = JSON.stringify({
+          header: {
+            supplier_id: selectedSupplierId, order_date: orderDate, expected_receipt_date: orderDate,
+            supply_amount_krw: supply, tax_amount_krw: tax, total_amount_krw: supply + tax,
+          },
+          lines: mappedLines,
+        });
+        const path = "/api/v2/d/purchase-orders";
+        const sig = JSON.stringify(["POST", path, bodyStr]);
+        if (!idemRef.current || idemRef.current.sig !== sig) idemRef.current = { sig, key: crypto.randomUUID() };
+        const headers = { "Idempotency-Key": idemRef.current.key, ...(companyId ? { "x-company-id": companyId } : {}) };
+        await v2Fetch(path, { method: "POST", companyId: companyId || undefined, headers, body: bodyStr });
+        idemRef.current = null;
+        success = true;
+        setSuccessMessage("발주서가 성공적으로 등록되었습니다.");
       }
     } catch (err) {
-      console.error("PO submit error", err);
+      setErrorMessage(err instanceof Error ? err.message : "발주서 등록에 실패했습니다.");
     } finally {
       setSubmitting(false);
     }

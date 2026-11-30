@@ -139,11 +139,14 @@ export function useQmsDashboard(callbacks: { onSpecSaved: () => void }) {
   };
 
   const handleDisposition = async (ncrId: string, action: string) => {
+    const currentNcr = ncrs.find((n) => n.id === ncrId);
+    const from = currentNcr?.status || 'OPEN';
+    const to = action.toUpperCase() === 'CLOSE' ? 'CLOSED' : 'INVESTIGATING';
+    if (from === to) return;
     try {
-      const target_status = action.toUpperCase() === 'CLOSE' ? 'CLOSED' : 'INVESTIGATING';
       await v2Mutate(`/api/v2/r/nonconformances/${ncrId}/transition`, {
         method: 'POST',
-        body: JSON.stringify({ target_status }),
+        body: JSON.stringify({ from, to }),
       });
       toast.success(t("NCR 처분({action})이 안전하게 승인되었습니다.").replace("{action}", action));
       fetchQmsData();

@@ -39,6 +39,9 @@ describe('C-LIC3 activation modal fetches a license ticket after a code is regis
     fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
     await submitCode(onSuccess);
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    const reqInit = fetchMock.mock.calls[0]?.[1] as { headers?: Record<string, string> } | undefined;
+    expect(typeof reqInit?.headers?.['Idempotency-Key']).toBe('string');
+    expect(reqInit?.headers?.['Idempotency-Key']?.length).toBeGreaterThan(0);
     expect(licenseLogin).toHaveBeenCalledTimes(1);
     expect(licenseLogin).toHaveBeenCalledWith([]);
     expect(order).toEqual(['ticket', 'success']);

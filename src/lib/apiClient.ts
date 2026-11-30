@@ -40,6 +40,14 @@ export async function apiFetch(
   }
   const company = resolveCompanyHeader(parsed.pathname, existingCompany);
   if (company) headers['x-company-id'] = company;
+  const method = (options.method ?? 'GET').toUpperCase();
+  if (parsed.pathname.startsWith('/api/v2/') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    const existingIdemKey = Object.keys(headers).find((k) => k.toLowerCase() === 'idempotency-key');
+    if (!existingIdemKey || !headers[existingIdemKey]?.trim()) {
+      if (existingIdemKey) delete headers[existingIdemKey];
+      headers['Idempotency-Key'] = crypto.randomUUID();
+    }
+  }
   delete headers['Authorization'];
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const response = await fetch(url, { ...options, headers, credentials: 'same-origin' });

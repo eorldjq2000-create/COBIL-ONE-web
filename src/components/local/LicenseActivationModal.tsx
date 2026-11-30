@@ -36,7 +36,9 @@ export default function LicenseActivationModal({
         body: JSON.stringify({ action: 'ACTIVATE', code: licenseCode }),
       });
       if (!res.ok) {
-        setErrorText(t('local.modal.activationFailed'));
+        const errBody = await res.json().catch(() => null);
+        const serverMsg = typeof errBody?.error?.message === 'string' ? errBody.error.message.trim() : '';
+        setErrorText(serverMsg || t('local.modal.activationFailed'));
         return;
       }
       toast.success(t('local.modal.codeSuccess'));
