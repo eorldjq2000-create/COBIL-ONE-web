@@ -22,6 +22,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
+AppSupportURL=https://cobil.kr/ko/contact
 DefaultDirName={autopf}\COBIL-ONE
 DefaultGroupName=COBIL-ONE
 DisableProgramGroupPage=yes

@@ -56,6 +56,23 @@ test('Windows installer includes 4-language consent, 4-box license gate, icon, o
   assert.match(obfContent, /Do NOT reverse-engineer/);
   assert.match(obfContent, /--env-target=/);
 
+  assert.match(issContent, /AppSupportURL=https:\/\/cobil\.kr\/ko\/contact/);
+  assert.match(issContent, /DefaultDirName=\{autopf\}\\COBIL-ONE/);
+  assert.match(codeContent, /#include "wizard-dir\.iss"/);
+  assert.match(codeContent, /CreateCommonDirUI\(\);/);
+  assert.match(codeContent, /\(CurPageID = wpSelectDir\) and not ConfirmInstallDir\(\)/);
+  assert.match(psContent, /wizard-dir\.iss/);
+  assert.match(psContent, /-Filter 'COBIL-ONE_\*\.html'/);
+  for (const lang of ['korean', 'english', 'japanese', 'chinese']) {
+    for (const key of ['CbCommonDir', 'DirCommonNote', 'DirPersonalWarn']) assert.match(msgContent, new RegExp(`^${lang}\\.${key}=`, 'm'));
+  }
+  assert.ok(msgContent.includes('korean.CbCommonDir=공용 폴더에 설치합니다(권장)'));
+  const dirContent = fs.readFileSync(path.join(installerDir, 'wizard-dir.iss'), 'utf8');
+  assert.match(dirContent, /CbCommonDir\.Checked := \(WizardForm\.PrevAppDir = ''\)/);
+  assert.match(dirContent, /if WizardSilent then Exit;/);
+  assert.match(dirContent, /GetEnv\('OneDrive'\)/);
+  assert.match(dirContent, /MB_DEFBUTTON2/);
+
   const icoRaw = fs.readFileSync(path.join(installerDir, 'cobil-one.ico'));
   assert.ok(icoRaw.length > 1000);
   assert.deepEqual([...icoRaw.subarray(0, 4)], [0x00, 0x00, 0x01, 0x00]);
@@ -79,8 +96,26 @@ test('Windows installer includes 4-language consent, 4-box license gate, icon, o
     }
   }
 
-  for (const codeFile of ['envBootstrap.mjs', 'launcher.mjs', 'updater.mjs', 'obfuscate-stage.mjs', 'build-windows-installer.ps1', 'cobil-one.iss', 'installer-messages.iss', 'wizard-code.iss', 'wizard-license.iss', '__tests__/localInstaller.test.mjs', '__tests__/installerPackaging.test.mjs']) {
+  for (const codeFile of ['envBootstrap.mjs', 'launcher.mjs', 'updater.mjs', 'obfuscate-stage.mjs', 'build-windows-installer.ps1', 'cobil-one.iss', 'installer-messages.iss', 'wizard-code.iss', 'wizard-license.iss', 'wizard-dir.iss', '__tests__/localInstaller.test.mjs', '__tests__/installerPackaging.test.mjs']) {
     const lineCount = fs.readFileSync(path.join(installerDir, codeFile), 'utf8').split(/\r?\n/).length;
     assert.ok(lineCount <= 200, `${codeFile} must be <= 200 lines (got ${lineCount})`);
   }
+});
+
+test('install guide HTML is the only COBIL-ONE_*.html in docs/manual and lists SmartScreen, Drive, common folder, homepage-only contact', () => {
+  const manualDir = path.resolve(installerDir, '..', '..', 'docs', 'manual');
+  const guideName = 'COBIL-ONE_설치안내_v1.0.html';
+  const htmlFiles = fs.readdirSync(manualDir).filter((f) => f.startsWith('COBIL-ONE_') && f.endsWith('.html'));
+  assert.deepEqual(htmlFiles, [guideName]);
+  const raw = fs.readFileSync(path.join(manualDir, guideName));
+  assert.equal(raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf, false, 'install guide must not have UTF-8 BOM');
+  const text = raw.toString('utf8');
+  for (const marker of ['Windows의 PC 보호', '추가 정보', '실행', '바이러스 검사를 할 수 없습니다', '무시하고 다운로드', '공용 폴더에 설치합니다(권장)', 'OneDrive', '로컬 자동 백업 설정', 'USB 외장하드', '사내 NAS', '나중에', 'https://cobil.kr/ko/contact']) {
+    assert.ok(text.includes(marker), `install guide missing: ${marker}`);
+  }
+  assert.deepEqual([...new Set(text.match(/https:\/\/[^\s"'<>]+/g) ?? [])], ['https://cobil.kr/ko/contact']);
+  assert.deepEqual(text.match(/href="[^"]*"/g) ?? [], ['href="https://cobil.kr/ko/contact"']);
+  assert.equal(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(text), false, 'install guide must not list an email contact');
+  assert.equal(/0\d{1,2}-\d{3,4}-\d{4}/.test(text), false, 'install guide must not list a phone contact');
+  assert.equal(/<script/i.test(text), false, 'install guide must not contain scripts');
 });
