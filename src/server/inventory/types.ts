@@ -39,6 +39,7 @@ export interface StockReceiptResult {
   to_location_id?: string;
   quantity?: string;
   raw_quantity?: string;
+  journal_entry?: unknown;
   lines: Array<{
     id: string;
     item_id: string;

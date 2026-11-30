@@ -3,6 +3,8 @@ import type { RouteContext } from '@/server/http/types';
 import { HttpError } from '@/server/http/errors';
 import { runPayroll } from '@/server/engines/payroll/run';
 import { requirePayrollPermission, conflict, missingRun } from '@/server/engines/payroll/access';
+import { tryCreatePayrollJournal } from '@/server/finance/autoFlowJournals';
+import { todayKst } from '@/server/time/kstDate';
 import { assertContext, dependencyUnavailable, lockAttendance, rowVersion, text, uuid } from './schema';
 
 const run = { payroll_run_id: uuid, row_version: rowVersion };
@@ -40,8 +42,23 @@ export async function actOnPayroll(ctx: RouteContext<z.infer<typeof payrollActio
       AND document_id=$3 AND document_type='PAY' AND status='APPROVED' AND cancelled_at IS NULL FOR SHARE`,
     [companyId, input.approval_instance_id, current.id]);
     if (approval.rowCount !== 1) throw new HttpError(409, 'PAYROLL_APPROVAL_REQUIRED', 'Approval is required');
-    // A must bind approval to the reviewed version; F must post the same source atomically.
-    dependencyUnavailable('PAYROLL_APPROVAL_JOURNAL');
+    const sums = (await client.query<{ gross: string; deduction: string; net: string }>(
+      `SELECT COALESCE(SUM(gross_amount_krw),0)::bigint AS gross,
+              COALESCE(SUM(deduction_amount_krw),0)::bigint AS deduction,
+              COALESCE(SUM(net_amount_krw),0)::bigint AS net
+       FROM app.payroll_result WHERE company_id=$1 AND payroll_run_id=$2 AND cancelled_at IS NULL`,
+      [companyId, current.id],
+    )).rows[0];
+    const journalEntry = await tryCreatePayrollJournal({
+      client, companyId, branchId: current.branch_id, memberId: ctx.memberId,
+      runId: current.id, phase: input.action,
+      gross: Number(sums?.gross || 0), deduction: Number(sums?.deduction || 0), net: Number(sums?.net || 0),
+      postingDate: todayKst(), idempotencyKey: ctx.idempotencyKey,
+    });
+    const nextStatus = input.action === 'finalize' ? 'FINALIZED' : 'PAID';
+    const done = await client.query(`UPDATE app.payroll_run SET status=$3, updated_by=$4
+      WHERE company_id=$1 AND id=$2 RETURNING id, row_version, status`, [companyId, current.id, nextStatus, ctx.memberId]);
+    return { ...done.rows[0], ...(journalEntry ? { journal_entry: journalEntry } : {}) };
   }
   if (input.action === 'correct') dependencyUnavailable('PAYROLL_REVERSAL');
   const updated = await client.query(`UPDATE app.payroll_run SET status='REVIEWED',updated_by=$3

@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { todayKst } from '../time/kstDate';
-import { createPostedJournal } from './w4/confirm';
+import { createAutoJournal } from './w4/autoJournal';
 import { reject } from './w4/schema';
 
 export interface SalesJournalParams {
@@ -46,11 +46,11 @@ export async function createSalesJournalEntry(params: SalesJournalParams) {
     base_debit_amount: '0', base_credit_amount: String(supplyAmount) });
   if (vat) lines.push({ account_id: vat, party_id: params.partyId,
     base_debit_amount: '0', base_credit_amount: String(taxAmount) });
-  const entry = await createPostedJournal({ client, companyId, branchId,
+  const entry = await createAutoJournal({ client, companyId, branchId,
     memberId: actor.rows[0].id, idempotencyKey: params.idempotencyKey },
   { header: { posting_date: day, description: `${params.memoPrefix ?? ''}매출전표 (출고: ${params.shipmentDocNo})` }, lines },
   { type: 'SHIPMENT', id: params.shipmentId, key: `shipment:${params.shipmentId}:journal` });
   // Preserve the shipment response's numeric totals; inputs are safe integers.
-  return { id: entry.id, document_no: entry.document_no, status: 'POSTED',
+  return { id: entry.id, document_no: entry.document_no, status: entry.status,
     total_debit: totalAmount, total_credit: totalAmount };
 }

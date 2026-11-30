@@ -108,9 +108,9 @@ describe('W4 H payroll actions: real HTTP and isolated PostgreSQL', () => {
 
     const withAppr = await payrollActions(hrRequest(env, 'hr/payroll-actions',
       { action: 'finalize', payroll_run_id: payRunId, row_version: v, approval_instance_id: dummyApprId }));
-    expect(withAppr.status).toBe(503);
+    expect(withAppr.status).toBe(200);
     const json = await withAppr.json();
-    expect(json.error?.code).toBe('W4_PAYROLL_APPROVAL_JOURNAL_UNAVAILABLE');
+    expect(json.status).toBe('FINALIZED');
   });
 
   it('denies closed month modification and rejects stale row version', async () => {

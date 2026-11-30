@@ -6,6 +6,7 @@ import { nextDocumentNo } from '@/server/db/documentNo';
 import { postStockMovement } from './posting';
 import type { StockReceiptInput, StockReceiptResult, ReceiptLineInput } from './types';
 import { syncPurchaseOrderReceiptStatus } from './poReceiptStatus';
+import { tryCreatePurchaseReceiptJournal } from '@/server/finance/autoFlowJournals';
 
 async function validateReceiptLines(
   client: PoolClient,
@@ -156,9 +157,22 @@ export async function executeStockReceipt(
     resultLines.push({ id: grLineId, item_id: line.item_id, location_id: line.location_id, accepted_quantity: line.accepted_quantity, rejected_quantity: line.rejected_quantity, stock_movement_id: stockMoveId });
   }
 
+  let journalEntry = null;
   if (input.purchase_order_id) {
     await syncPurchaseOrderReceiptStatus(client, companyId, memberId, input.purchase_order_id);
+    const poRow = (await client.query<{ supplier_id: string }>(
+      `SELECT supplier_id FROM app.purchase_order WHERE company_id = $1 AND id = $2 AND cancelled_at IS NULL`,
+      [companyId, input.purchase_order_id]
+    )).rows[0];
+    const supplyAmt = Math.round(lines.reduce((s, l) => s + (l.accepted_quantity > 0 ? l.accepted_quantity * (l.unit_price || 0) : 0), 0));
+    if (poRow?.supplier_id && supplyAmt > 0) {
+      journalEntry = await tryCreatePurchaseReceiptJournal({
+        client, companyId, branchId, memberId, receiptId, receiptDocNo,
+        supplierId: poRow.supplier_id, supplyAmount: supplyAmt, taxAmount: Math.floor(supplyAmt * 0.1),
+        postingDate: mDate, idempotencyKey,
+      });
+    }
   }
 
-  return { receipt_id: receiptId, document_no: receiptDocNo, status: 'ACCEPTED', lines: resultLines };
+  return { receipt_id: receiptId, document_no: receiptDocNo, status: 'ACCEPTED', lines: resultLines, ...(journalEntry ? { journal_entry: journalEntry } : {}) };
 }

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { HttpError } from '../http/errors';
 import { nextDocumentNo } from '../db/documentNo';
 import { todayKst } from '../time/kstDate';
+import { runSalesReturnSideEffects } from '../finance/autoFlowJournals';
 import type { CreateSalesReturnInput, SalesReturnActInput } from './types';
 
 export async function createSalesReturnTx(
@@ -166,10 +167,12 @@ export async function executeReturnAction(
      RETURNING id, document_no, sales_order_id, status, row_version`,
     [nextStatus, returnId, companyId]
   );
-
+  const updated = updateRes.rows[0];
+  const journalEntry = await runSalesReturnSideEffects({
+    client, companyId, branchId: ret.branch_id ?? null, returnId, returnDocNo: updated.document_no, action: input.action,
+  });
   return {
-    sales_return: updateRes.rows[0],
-    action: input.action,
-    reason: input.reason || null,
+    sales_return: updated, action: input.action, reason: input.reason || null,
+    ...(journalEntry ? { journal_entry: journalEntry } : {}),
   };
 }
