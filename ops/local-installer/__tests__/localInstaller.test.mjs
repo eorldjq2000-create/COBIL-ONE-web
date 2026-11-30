@@ -169,3 +169,21 @@ test('설치기 두 마이그레이션 경로가 LOCAL_MODULE_SEED_SQL 을 실�
   assert.deepEqual(leaked, [], 'SaaS 마이그레이션에 로컬 시드가 들어감');
   assert.ok(!fs.readFileSync(path.join(repoRoot, 'scripts/db/migrate.mjs'), 'utf8').includes('local_seed_all_modules'), 'SaaS migrate.mjs 에 로컬 시드가 들어감');
 });
+
+test('local-env.template includes BACKUP_ENCRYPTION_KEY and __AUTO_B64_32__ resolves to 32-byte base64', () => {
+  const tmpl = fs.readFileSync(path.join(repoRoot, 'ops/local-installer/local-env.template'), 'utf8');
+  assert.match(tmpl, /^BACKUP_ENCRYPTION_KEY=__AUTO_B64_32__$/m);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cobil-b64-test-'));
+  try {
+    const targetPath = path.join(tmpDir, '.env.local');
+    ensureLocalEnvFile(path.join(repoRoot, 'ops/local-installer/local-env.template'), targetPath);
+    const out = fs.readFileSync(targetPath, 'utf8');
+    const line = out.split(/\r?\n/).find((l) => l.startsWith('BACKUP_ENCRYPTION_KEY='));
+    assert.ok(line, 'BACKUP_ENCRYPTION_KEY missing in generated .env.local');
+    const val = line.slice('BACKUP_ENCRYPTION_KEY='.length);
+    assert.equal(val.includes('__AUTO_B64_32__'), false);
+    assert.equal(Buffer.from(val, 'base64').length, 32);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

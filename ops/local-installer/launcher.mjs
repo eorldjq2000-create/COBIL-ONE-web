@@ -89,7 +89,7 @@ async function main() {
   const { flags, opts } = parseArgs(process.argv.slice(2));
   const baseDir = path.resolve(opts['base-dir'] || path.join(__dirname, '..', '..'));
   const appDir = path.resolve(opts['app-dir'] || path.join(baseDir, '.next', 'standalone'));
-  const templatePath = path.resolve(opts.template || path.join(__dirname, '.env.local-template'));
+  const templatePath = path.resolve(opts.template || path.join(__dirname, 'local-env.template'));
   const envFilePath = path.resolve(opts['env-target'] || opts['env-file'] || path.join(baseDir, '.env.local'));
   const migrationsDir = path.resolve(opts.migrations || path.join(baseDir, 'db', 'migrations'));
 

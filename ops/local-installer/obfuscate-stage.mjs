@@ -97,7 +97,7 @@ function hardenBundleNotices(filePath) {
 
 function smokeTestObfuscatedLauncher(stageDir) {
   const launcherPath = path.join(stageDir, 'ops', 'local-installer', 'launcher.mjs');
-  const templatePath = path.join(stageDir, 'ops', 'local-installer', '.env.local-template');
+  const templatePath = path.join(stageDir, 'ops', 'local-installer', 'local-env.template');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cobil-obf-smoke-'));
   try {
     const envTarget = path.join(tmpDir, '.env.local');

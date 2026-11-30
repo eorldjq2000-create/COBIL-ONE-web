@@ -59,6 +59,9 @@ function resolvePlaceholders(value, contextMap) {
   while (out.includes('__AUTO_64HEX__')) {
     out = out.replace('__AUTO_64HEX__', crypto.randomBytes(32).toString('hex'));
   }
+  while (out.includes('__AUTO_B64_32__')) {
+    out = out.replace('__AUTO_B64_32__', crypto.randomBytes(32).toString('base64'));
+  }
   while (out.includes('__AUTO_PG_PASS__')) {
     out = out.replace('__AUTO_PG_PASS__', crypto.randomBytes(24).toString('hex'));
   }
@@ -79,6 +82,7 @@ function resolvePlaceholders(value, contextMap) {
 function needsResolution(val) {
   return (
     val.includes('__AUTO_64HEX__') ||
+    val.includes('__AUTO_B64_32__') ||
     val.includes('__AUTO_PG_PASS__') ||
     val.includes('__AUTO_DATABASE_URL__') ||
     val.includes('CHANGE_ME_ON_FIRST_RUN')

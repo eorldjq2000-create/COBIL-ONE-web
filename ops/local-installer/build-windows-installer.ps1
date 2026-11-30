@@ -82,7 +82,7 @@ try {
 
     if (Test-Path $MigrationsDir) { Copy-Item -Path (Join-Path $MigrationsDir '*.sql') -Destination $StageMigrations -Force }
 
-    foreach ($fileName in @('envBootstrap.mjs', 'pgRuntime.mjs', 'launcher.mjs', 'updater.mjs', '.env.local-template', 'cobil-one.ico', 'wizard-small.bmp')) {
+    foreach ($fileName in @('envBootstrap.mjs', 'pgRuntime.mjs', 'launcher.mjs', 'updater.mjs', 'local-env.template', 'cobil-one.ico', 'wizard-small.bmp')) {
         Copy-Item -Path (Join-Path $PSScriptRoot $fileName) -Destination (Join-Path $StageOps $fileName) -Force
     }
     Copy-TextWithUtf8Bom -SourcePath (Join-Path $PSScriptRoot 'ChineseSimplified.isl') -DestPath (Join-Path $StageOps 'ChineseSimplified.isl')
